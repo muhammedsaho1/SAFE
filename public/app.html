@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dashboard</title>
+<meta name="theme-color" content="#1236C8">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/base.css">
+<style>
+.shell{max-width:780px;margin:0 auto;padding:0 16px calc(56px + env(safe-area-inset-bottom,0px))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(14px + env(safe-area-inset-top,0px)) 0 14px}
+.logo{display:flex;align-items:center;gap:9px;color:var(--ink);text-decoration:none;font:800 22px/1 var(--display);letter-spacing:-.03em}
+.logo svg{width:28px;height:28px;border-radius:7px}
+.who{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink-2);min-width:0}
+.who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:34vw}
+h1.page{font-size:clamp(36px,8vw,52px);font-weight:800;margin-top:18px;letter-spacing:-.035em}
+.summary{margin-top:8px;color:var(--ink-2);font-size:17px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
+.stat{background:var(--surface);border:1.5px solid var(--line);border-radius:16px;padding:14px 16px}
+.stat b{display:block;font:800 30px/1 var(--display);letter-spacing:-.03em}
+.stat span{font-size:13px;color:var(--ink-2);font-weight:600}
+
+.claim{background:linear-gradient(160deg,#1236C8,#0C2796);color:#fff;border-radius:22px;padding:22px;margin-top:20px;position:relative;overflow:hidden}
+.claim::after{content:"";position:absolute;right:-70px;top:-70px;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,.08);pointer-events:none}
+.claim h2{font-size:26px;font-weight:800;position:relative}
+.claim .hint{margin-top:6px;opacity:.88;font-size:15px;position:relative}
+.claim .addr{margin-top:16px;position:relative;z-index:1}
+.claim .addr input,.claim .addr .suffix{font-size:clamp(18px,4.6vw,26px)}
+.claim .st{min-height:46px;margin-top:12px;font-size:16px;position:relative}
+.claim .st .good{font-weight:700}
+.claim .st .chip{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:999px;padding:6px 13px;font:600 14px var(--body);cursor:pointer;margin:4px 0 0 6px}
+
+.site{background:var(--surface);border:1.5px solid var(--line);border-radius:20px;padding:20px;margin-top:16px}
+.site .head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.site h3{font-size:clamp(22px,5.5vw,28px);word-break:break-all}
+.site h3 a{color:var(--ink);text-decoration:none}
+.site h3 a:hover{text-decoration:underline}
+.meta{margin-top:6px;color:var(--ink-2);font-size:15px}
+.callout{margin-top:14px;border-radius:12px;padding:13px 15px;font-size:15px}
+.callout.wait{background:var(--sun-soft);color:var(--sun)}
+.callout.bad{background:var(--flag-soft);color:var(--flag)}
+.callout b{font-weight:700}
+.callout .btn{margin-top:10px}
+.seg{display:flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--paper);border-radius:999px;margin-top:18px}
+.seg button{flex:1 1 auto;border:0;background:transparent;color:var(--ink);font:600 14px var(--body);padding:9px 12px;border-radius:999px;cursor:pointer}
+.seg button[aria-checked="true"]{background:var(--river);color:var(--on-river)}
+.field{margin-top:12px}
+label.l{display:block;font-weight:600;font-size:14px;margin-bottom:5px}
+.help{margin-top:6px;font-size:14px;color:var(--ink-2)}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center}
+.actions .grow{flex:1}
+.dns{margin-top:18px;border-top:1.5px solid var(--line);padding-top:14px}
+.dns>summary{cursor:pointer;font:700 17px var(--display);list-style:none;display:flex;justify-content:space-between;align-items:center}
+.dns>summary::-webkit-details-marker{display:none}
+.dns>summary::after{content:"+";font-size:24px;color:var(--river);transition:transform .2s}
+.dns[open]>summary::after{transform:rotate(45deg)}
+.rec{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.rec .t{background:var(--river-soft);color:var(--river);border-radius:6px;padding:2px 9px;font-weight:700;font-size:12px}
+.rec .v{word-break:break-all}
+.rec .v small{color:var(--ink-2);display:block}
+.rec button{border:0;background:transparent;color:var(--flag);font-size:20px;line-height:1;cursor:pointer;padding:4px 8px;border-radius:6px}
+.addrec{display:grid;grid-template-columns:110px 1fr;gap:8px;margin-top:14px}
+.addrec .full{grid-column:1/-1}
+select{font:inherit;color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:var(--radius-s);padding:11px 10px;width:100%}
+.empty{margin-top:16px;border:2px dashed var(--line);border-radius:20px;padding:30px 20px;text-align:center;color:var(--ink-2)}
+.empty b{display:block;font:700 22px var(--display);color:var(--ink);margin-bottom:6px}
+
+.admin{margin-top:34px;border-top:1.5px solid var(--line);padding-top:6px}
+.admin>summary{cursor:pointer;padding:14px 0;font:700 20px var(--display)}
+.arow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.arow .who2{flex:1 1 220px;word-break:break-all}
+.foot{margin-top:34px;display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;color:var(--ink-2);font-size:14px}
+.foot a{color:var(--ink-2)}
+
+.auth{display:grid;grid-template-columns:1fr 1fr;min-height:calc(100vh - 6px)}
+.auth .brand{background:radial-gradient(700px 400px at 100% 0,rgba(255,255,255,.14),transparent 60%),radial-gradient(600px 400px at 0 100%,rgba(23,128,60,.45),transparent 60%),linear-gradient(160deg,#1236C8,#0C2796);color:#fff;padding:calc(34px + env(safe-area-inset-top,0px)) 40px 40px;display:flex;flex-direction:column;justify-content:space-between;gap:30px}
+.auth .brand .logo{color:#fff}
+.auth .brand h1{font-size:clamp(38px,6vw,64px);font-weight:800;max-width:8em;letter-spacing:-.035em}
+.auth .brand p{margin-top:14px;font-size:18px;opacity:.92;max-width:22em}
+.auth .formside{display:flex;align-items:center;justify-content:center;padding:32px 20px}
+.auth .card{width:100%;max-width:400px}
+.auth .card h2{font-size:30px;font-weight:800}
+.auth .addr{padding:8px 18px;font-size:20px;margin-top:22px;display:inline-flex}
+.auth .addr b{font:700 22px var(--display);letter-spacing:-.02em;color:#0B1B3A}
+@media (max-width:820px){.auth{grid-template-columns:1fr}.auth .brand{padding:calc(24px + env(safe-area-inset-top,0px)) 22px 28px}.auth .brand h1{font-size:40px}}
+
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--ink);color:var(--paper);padding:12px 20px;border-radius:999px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:30;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+.err{color:var(--flag)}
+.pwrap{position:relative}.pwrap input{padding-right:74px}
+.eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--river);font:600 14px var(--body);cursor:pointer;padding:8px 10px;border-radius:8px}
+.eye:hover{background:var(--river-soft)}
+input[aria-invalid="true"]{border-color:var(--flag)}
+.field .help.err:empty{display:none}
+</style>
+</head>
+<body>
+<div class="flag thin" role="presentation"></div>
+<div id="app"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let BASE="",TS="",ME={};
+const DEMO=location.hash.startsWith("#demo"); // design preview with sample data, no server needed
+const NAME_RE=/^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/;
+const LOGO='<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1236C8"/><rect x="12" y="14" width="40" height="11" rx="2" fill="#D6182E"/><rect x="12" y="26.5" width="40" height="11" fill="#fff"/><rect x="12" y="29" width="40" height="6" fill="#1236C8"/><rect x="12" y="39" width="40" height="11" rx="2" fill="#17803C"/></svg>';
+const LOCK='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+const fmt=t=>new Date(t).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
+const MODES=[["page","Simple page"],["redirect","Send visitors on"],["proxy","Show my site here"]];
+
+let toastTimer;
+function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),2600)}
+
+async function api(p,method="GET",body){
+  if(DEMO)return mock(p,method,body);
+  const r=await fetch("/api"+p,{method,headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined,credentials:"same-origin"});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.error||"Something went wrong. Try again.");
+  return d;
+}
+
+// ---------- start ----------
+async function init(){
+  if(!BASE){
+    if(DEMO){BASE="safe.gm"}
+    else{try{const c=await (await fetch("/api/config")).json();BASE=c.base;TS=c.sitekey||""}
+      catch{$("#app").innerHTML='<div class="shell"><p class="err" style="margin-top:40px">Can\'t reach the server. Refresh the page.</p></div>';return}}
+    document.title=BASE+" dashboard";
+  }
+  if(location.hash.startsWith("#report"))return renderReport();
+  try{ME=await api("/me");await renderDash()}catch{renderAuth()}
+}
+
+// ---------- sign in ----------
+function renderAuth(){
+  const pre=(location.hash.match(/^#claim=([a-z0-9-]+)/)||[])[1]||"";
+  $("#app").innerHTML=`<div class="auth">
+  <section class="brand">
+    <a class="logo" href="/">${LOGO}<span>${esc(BASE)}</span></a>
+    <div><h1>Your name on the web.</h1><p>${pre?`Create an account or log in to reserve <b>${esc(pre)}.${esc(BASE)}</b>.`:"Log in to manage your names, point them to your projects and renew them."}</p>
+    <div class="addr" aria-hidden="true">${LOCK}<b>${esc(pre||"yourname")}.${esc(BASE)}</b></div></div>
+    <span style="opacity:.8;font-size:14px">One payment a year. No monthly bills.</span>
+  </section>
+  <section class="formside"><div class="card">
+    <h2>Welcome</h2><p class="muted" style="margin-top:6px">Log in, or create an account to reserve a name.</p>
+    <div class="field"><label class="l" for="em">Email</label><input id="em" type="email" autocomplete="email" inputmode="email" autocapitalize="none"><p class="help err" id="em-err" role="alert"></p></div>
+    <div class="field"><label class="l" for="pw">Password</label>
+      <div class="pwrap"><input id="pw" type="password" autocomplete="current-password"><button type="button" class="eye" data-act="eye" aria-pressed="false" aria-label="Show password">Show</button></div>
+      <p class="help err" id="pw-err" role="alert"></p>
+      <p class="help">At least 10 characters. Your password is scrambled on your device and never sent as typed.</p></div>
+    <div id="auth-ts" class="field"></div>
+    <div class="actions"><button class="btn" data-act="login">Log in</button><button class="btn ghost" data-act="register">Create account</button></div>
+    <p id="msg" class="help err" role="alert"></p>
+  </div></section></div>`;
+  mountTurnstile("#auth-ts");
+  ["#em","#pw"].forEach(s=>$(s).addEventListener("keydown",e=>{if(e.key==="Enter")auth("login")}));
+}
+
+// The password never leaves the device: the browser stretches it (PBKDF2, 600k rounds) and sends only the result.
+async function deriveKey(email,pw){
+  const enc=new TextEncoder();
+  const base=await crypto.subtle.importKey("raw",enc.encode(pw),"PBKDF2",false,["deriveBits"]);
+  const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:enc.encode(BASE+":"+email.trim().toLowerCase()),iterations:600000,hash:"SHA-256"},base,256);
+  return [...new Uint8Array(bits)].map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+function fieldError(id,text){
+  const i=$("#"+id),e=$("#"+id+"-err");
+  if(e)e.textContent=text||"";
+  if(i){text?i.setAttribute("aria-invalid","true"):i.removeAttribute("aria-invalid")}
+  return !text;
+}
+async function auth(kind){
+  const email=$("#em").value.trim(),pw=$("#pw").value,msg=$("#msg");
+  const say=(t,ok)=>{msg.textContent=t;msg.className="help "+(ok?"muted":"err")};
+  say("");
+  const okEmail=fieldError("em",!email?"Enter your email address.":/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)?"":"That doesn't look like an email address.");
+  const okPw=fieldError("pw",!pw?"Enter your password.":(kind==="register"&&pw.length<10)?"Use at least 10 characters.":"");
+  if(!okEmail||!okPw)return (okEmail?$("#pw"):$("#em")).focus();
+  say("Working…",true);
+  try{
+    const key=DEMO?"0".repeat(64):await deriveKey(email,pw);
+    await api("/"+kind,"POST",{email,key,ts:tsToken()});
+    init();
+  }catch(e){say(e.message);window.turnstile&&turnstile.reset()}
+}
+const tsToken=()=>document.querySelector("[name=cf-turnstile-response]")?.value||"";
+function mountTurnstile(sel){
+  if(!TS)return;
+  const go=()=>turnstile.render(sel,{sitekey:TS});
+  if(window.turnstile)return go();
+  const s=document.createElement("script");
+  s.src="https://challenges.cloudflare.com/turnstile/v0/api.js";s.async=true;s.onload=go;document.head.appendChild(s);
+}
+
+// ---------- dashboard ----------
+const isLive=s=>s.expires_at&&s.expires_at>Date.now()&&s.status!=="suspended";
+function pill(s){
+  if(s.status==="suspended")return '<span class="pill bad">Suspended</span>';
+  if(!s.expires_at)return '<span class="pill wait">Waiting for payment</span>';
+  if(s.expires_at<Date.now())return '<span class="pill bad">Expired</span>';
+  return '<span class="pill ok">Active</span>';
+}
+function money(n){return esc(ME.currency)+" "+n}
+
+async function renderDash(){
+  const sites=await api("/sites");
+  const live=sites.filter(isLive).length,waiting=sites.filter(s=>!s.expires_at).length;
+  const soon=sites.filter(s=>isLive(s)&&s.expires_at-Date.now()<30*864e5).length;
+  const pre=(location.hash.match(/^#claim=([a-z0-9-]+)/)||[])[1]||"";
+  $("#app").innerHTML=`<div class="shell">
+  <div class="top"><a class="logo" href="/">${LOGO}<span>${esc(BASE)}</span></a>
+    <div class="who"><span>${esc(ME.email)}</span><button class="btn ghost small" data-act="logout">Log out</button></div></div>
+  <h1 class="page">Your names</h1>
+  <p class="summary">${sites.length} of ${ME.max} names in use.</p>
+  <div class="stats"><div class="stat"><b>${live}</b><span>Live</span></div><div class="stat"><b>${waiting}</b><span>Waiting for payment</span></div><div class="stat"><b>${soon}</b><span>Renew within 30 days</span></div></div>
+
+  <section class="claim" aria-labelledby="ch">
+    <h2 id="ch">Claim a name</h2>
+    <p class="hint">${money(ME.priceDefault)} a year. Short names, up to ${ME.shortMax} characters, ${money(ME.priceShort)} a year.</p>
+    <div class="addr">${LOCK}<label class="sr" for="nn">Name to reserve</label>
+      <input id="nn" placeholder="yourname" maxlength="30" autocapitalize="none" autocorrect="off" spellcheck="false" value="${esc(pre)}"><span class="suffix">.${esc(BASE)}</span>
+      <button class="btn red" data-act="reserve" id="reserve">Reserve</button></div>
+    <div class="st" id="nst" aria-live="polite"></div>
+  </section>
+
+  <div id="list">${sites.map(card).join("")||`<div class="empty"><b>No names yet</b>Type a name above to reserve your first one.</div>`}</div>
+  <div id="admin"></div>
+  <div class="foot"><span>Need help or want to report a page?</span><a href="#report" data-act="report">Report abuse</a></div>
+  </div>`;
+  const nn=$("#nn");let t;
+  nn.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(()=>checkName(nn.value),400)});
+  nn.addEventListener("keydown",e=>{if(e.key==="Enter")act("reserve")});
+  if(pre)checkName(pre);
+  if(ME.isAdmin)loadAdmin();
+}
+
+function fields(id,s){
+  const notPage=s.mode!=="page";
+  return `<div class="seg" role="radiogroup" aria-label="Where should this name go?">
+    ${MODES.map(([m,l])=>`<button type="button" role="radio" aria-checked="${s.mode===m}" data-act="mode" data-mode="${m}" data-id="${id}">${l}</button>`).join("")}
+  </div><input type="hidden" id="${id}-mode" value="${esc(s.mode)}">
+  <div id="${id}-t" style="display:${notPage?"block":"none"}" class="field">
+    <label class="l" for="${id}-target">Your project's address</label>
+    <input id="${id}-target" placeholder="https://my-project.netlify.app" inputmode="url" autocapitalize="none" value="${esc(s.target||"")}">
+    <p class="help" id="${id}-mh">${s.mode==="proxy"?"Your project appears under this name and the address stays the same.":"Visitors who open this name are sent to your project's own address."}</p>
+  </div>
+  <div id="${id}-p" style="display:${notPage?"none":"block"}">
+    <div class="field"><label class="l" for="${id}-title">Page title</label><input id="${id}-title" maxlength="100" value="${esc(s.title||"")}"></div>
+    <div class="field"><label class="l" for="${id}-content">Page text</label><textarea id="${id}-content" rows="5" maxlength="5000">${esc(s.content||"")}</textarea>
+    <p class="help">Leave an empty line between paragraphs. Links starting with https:// become clickable.</p></div>
+  </div>`;
+}
+
+function card(s){
+  const id="s_"+s.name, price=money(s.price);
+  let note="";
+  if(s.status==="suspended")note=`<div class="callout bad"><b>This page is suspended</b> because it broke the rules. Contact us if you think that's a mistake.</div>`;
+  else if(!s.expires_at)note=`<div class="callout wait"><b>Pay ${price} to switch this name on.</b> It's reserved for you for 72 hours. ${esc(ME.payInfo||"")}<br>
+    <button class="btn small ghost" data-act="copy" data-name="${esc(s.name)}" style="background:var(--surface)">Copy payment note</button></div>`;
+  else if(s.expires_at<Date.now())note=`<div class="callout bad"><b>Expired on ${fmt(s.expires_at)}.</b> Renew for ${price} within 30 days or the name is released. ${esc(ME.payInfo||"")}<br>
+    <button class="btn small ghost" data-act="copy" data-name="${esc(s.name)}" style="background:var(--surface)">Copy payment note</button></div>`;
+  const meta=isLive(s)?`<p class="meta">Active until ${fmt(s.expires_at)}. Renews at ${price} a year.</p>`:"";
+  const title=isLive(s)?`<a href="https://${esc(s.name)}.${esc(BASE)}" target="_blank" rel="noopener">${esc(s.name)}.${esc(BASE)}</a>`:`${esc(s.name)}.${esc(BASE)}`;
+  const dns=ME.dns?`<details class="dns" data-name="${esc(s.name)}"><summary>DNS records</summary><div id="${id}-dns"></div></details>`:"";
+  return `<article class="site" id="${id}"><div class="head"><h3>${title}</h3>${pill(s)}</div>${meta}${note}
+  ${fields(id,s)}
+  <div class="actions"><button class="btn" data-act="save" data-name="${esc(s.name)}">Save changes</button></div>
+  ${dns}
+  <div class="actions" style="margin-top:20px"><span class="grow"></span><button class="btn danger small" data-act="delete" data-name="${esc(s.name)}">Delete this name</button></div>
+  </article>`;
+}
+
+async function checkName(v){
+  const st=$("#nst");if(!st)return;
+  const name=v.toLowerCase().trim().replace(/\s+/g,"-");
+  if(!name){st.textContent="";return}
+  if(!NAME_RE.test(name)){st.textContent="Use 1 to 30 letters, numbers or hyphens. A hyphen can't be first or last.";return}
+  st.textContent="Checking…";
+  try{
+    const r=await api("/available/"+encodeURIComponent(name));
+    if($("#nn")?.value.toLowerCase().trim().replace(/\s+/g,"-")!==name)return;
+    st.innerHTML=r.available?`<span class="good">✓ ${esc(name)}.${esc(BASE)} is free.</span> Press Reserve to claim it.`
+      :`${esc(r.reason||name+"."+BASE+" isn't available.")} Try <button class="chip" data-act="try" data-v="${esc(name)}-gm">${esc(name)}-gm</button><button class="chip" data-act="try" data-v="my${esc(name)}">my${esc(name)}</button>`;
+  }catch{st.textContent="Can't check right now. Try again."}
+}
+
+function read(id){return{mode:$("#"+id+"-mode").value,target:$("#"+id+"-target").value,title:$("#"+id+"-title").value,content:$("#"+id+"-content").value}}
+
+// ---------- DNS records ----------
+async function loadDns(name){
+  const id="s_"+name,box=$("#"+id+"-dns");
+  const recs=await api("/sites/"+encodeURIComponent(name)+"/records");
+  box.innerHTML=`<p class="help">Records add email (MX) and account checks (TXT). An A, AAAA or CNAME on <b>@</b> sends the whole name to your own server, so the options above stop applying and your server handles HTTPS. <b>@</b> means ${esc(name)}.${esc(BASE)}; <b>blog</b> means blog.${esc(name)}.${esc(BASE)}.</p>
+  ${recs.map(r=>`<div class="rec"><span class="t">${esc(r.type)}</span><span class="v">${esc(r.value)}<small>${esc(r.host)}</small></span><button aria-label="Delete ${esc(r.type)} record" data-act="dns-del" data-name="${esc(name)}" data-rid="${esc(r.id)}">×</button></div>`).join("")||'<p class="help">No records yet.</p>'}
+  <div class="addrec">
+    <select id="d_${esc(name)}-type" aria-label="Record type"><option>A</option><option>AAAA</option><option>CNAME</option><option>MX</option><option>TXT</option></select>
+    <input id="d_${esc(name)}-host" aria-label="Record name" placeholder="Name, like @ or blog" value="@">
+    <input class="full" id="d_${esc(name)}-value" aria-label="Record value" placeholder="Value, like 203.0.113.10">
+    <button class="btn small full" data-act="dns-add" data-name="${esc(name)}">Add record</button>
+  </div><p id="d_${esc(name)}-msg" class="help err" role="alert"></p>`;
+}
+
+// ---------- abuse report ----------
+function renderReport(){
+  const pre=decodeURIComponent(location.hash.split("=")[1]||"");
+  $("#app").innerHTML=`<div class="shell"><div class="top"><a class="logo" href="/">${LOGO}<span>${esc(BASE)}</span></a></div>
+  <h1 class="page">Report a page</h1><p class="summary">Scams, phishing, malware or anything illegal on a ${esc(BASE)} name.</p>
+  <div class="site"><div class="field"><label class="l" for="rn">Which name?</label><input id="rn" placeholder="name" value="${esc(pre)}"></div>
+  <div class="field"><label class="l" for="rr">What's wrong?</label><textarea id="rr" rows="4"></textarea></div><div id="rep-ts" class="field"></div>
+  <div class="actions"><button class="btn" data-act="send-report">Send report</button><button class="btn ghost" data-act="back">Back</button></div>
+  <p id="rmsg" class="help err" role="alert"></p></div></div>`;
+  mountTurnstile("#rep-ts");
+}
+
+// ---------- admin ----------
+async function loadAdmin(){
+  const d=await api("/admin/overview");
+  const box=$("#admin");if(!box)return;
+  box.innerHTML=`<details class="admin"><summary>Admin (${d.sites.length} names, ${d.reports.length} reports)</summary>
+  ${d.reports.map(r=>`<div class="arow"><span class="who2"><b>${esc(r.site)}</b>: ${esc(r.reason)}</span><button class="btn ghost small" data-act="a-dismiss" data-id="${esc(r.id)}">Dismiss</button></div>`).join("")}
+  ${d.sites.map(s=>`<div class="arow"><span class="who2"><b>${esc(s.name)}</b> ${esc(s.mode)} ${esc(s.target||"")}<br><small class="muted">${esc(s.email)}, ${esc(s.status)}, ${s.expires_at?"until "+fmt(s.expires_at):"unpaid"}</small></span>
+    <button class="btn small" data-act="a-paid" data-name="${esc(s.name)}">Paid +1 year</button>
+    <button class="btn ghost small" data-act="a-status" data-name="${esc(s.name)}" data-to="${s.status==="active"?"suspended":"active"}">${s.status==="active"?"Suspend":"Restore"}</button>
+    <button class="btn danger small" data-act="a-del" data-name="${esc(s.name)}">Delete</button></div>`).join("")}</details>`;
+}
+
+// ---------- actions ----------
+async function act(a,b){
+  try{
+    if(a==="login"||a==="register")return auth(a);
+    if(a==="eye"){
+      const i=$("#pw"),show=i.type==="password";
+      i.type=show?"text":"password";b.textContent=show?"Hide":"Show";
+      b.setAttribute("aria-pressed",show);b.setAttribute("aria-label",show?"Hide password":"Show password");return;
+    }
+    if(a==="logout"){await api("/logout","POST",{});ME={};return init()}
+    if(a==="report"){location.hash="#report";return renderReport()}
+    if(a==="back"){location.hash="";return init()}
+    if(a==="try"){$("#nn").value=b.dataset.v;return checkName(b.dataset.v)}
+    if(a==="reserve"){
+      const name=$("#nn").value.toLowerCase().trim().replace(/\s+/g,"-");
+      if(!name)return $("#nn").focus();
+      await api("/sites","POST",{name,mode:"page",title:name,content:"Coming soon."});
+      history.replaceState(null,"",location.pathname+location.search);
+      await renderDash();toast("Reserved. Pay to switch it on.");
+      $("#s_"+name)?.scrollIntoView({behavior:"smooth",block:"start"});return;
+    }
+    if(a==="mode"){
+      const id=b.dataset.id,m=b.dataset.mode,page=m==="page";
+      b.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-checked",x===b));
+      $("#"+id+"-mode").value=m;
+      $("#"+id+"-t").style.display=page?"none":"block";$("#"+id+"-p").style.display=page?"block":"none";
+      const h=$("#"+id+"-mh");if(h)h.textContent=m==="proxy"?"Your project appears under this name and the address stays the same.":"Visitors who open this name are sent to your project's own address.";
+      return;
+    }
+    if(a==="save"){await api("/sites/"+encodeURIComponent(b.dataset.name),"PUT",read("s_"+b.dataset.name));return toast("Saved. Live within a minute.")}
+    if(a==="delete"){
+      if(!confirm("Delete "+b.dataset.name+"."+BASE+"? Its DNS records are deleted too and the name is released."))return;
+      await api("/sites/"+encodeURIComponent(b.dataset.name),"DELETE");await renderDash();return toast("Deleted");
+    }
+    if(a==="copy"){
+      const text="Payment for "+b.dataset.name+"."+BASE;
+      try{await navigator.clipboard.writeText(text);toast("Copied: "+text)}catch{toast(text)}return;
+    }
+    if(a==="dns-add"){
+      const n=b.dataset.name,id="d_"+n;
+      try{await api("/sites/"+encodeURIComponent(n)+"/records","POST",{type:$("#"+id+"-type").value,host:$("#"+id+"-host").value,value:$("#"+id+"-value").value});await loadDns(n);toast("Record added")}
+      catch(e){$("#"+id+"-msg").textContent=e.message}
+      return;
+    }
+    if(a==="dns-del"){await api("/sites/"+encodeURIComponent(b.dataset.name)+"/records/"+b.dataset.rid,"DELETE");await loadDns(b.dataset.name);return toast("Record deleted")}
+    if(a==="send-report"){
+      try{await api("/report","POST",{name:$("#rn").value,reason:$("#rr").value,ts:tsToken()});$("#rmsg").className="help muted";$("#rmsg").textContent="Thanks. We'll review it."}
+      catch(e){$("#rmsg").className="help err";$("#rmsg").textContent=e.message;window.turnstile&&turnstile.reset()}
+      return;
+    }
+    if(a==="a-paid"){await api("/admin/sites/"+encodeURIComponent(b.dataset.name)+"/paid","POST",{years:1});await renderDash();return toast("Marked as paid")}
+    if(a==="a-status"){await api("/admin/sites/"+encodeURIComponent(b.dataset.name)+"/status","POST",{status:b.dataset.to});await renderDash();return}
+    if(a==="a-del"){if(confirm("Delete "+b.dataset.name+" and its DNS records?")){await api("/admin/sites/"+encodeURIComponent(b.dataset.name),"DELETE");await renderDash()}return}
+    if(a==="a-dismiss"){await api("/admin/reports/"+b.dataset.id,"DELETE");return loadAdmin()}
+  }catch(e){toast(e.message)}
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-act]");if(!b)return;
+  if(b.tagName==="A")e.preventDefault();
+  act(b.dataset.act,b);
+});
+document.addEventListener("toggle",e=>{
+  const d=e.target;
+  if(d.classList?.contains("dns")&&d.open)loadDns(d.dataset.name).catch(err=>toast(err.message));
+},true);
+
+// ---------- design preview: sample data (open /app#demo) ----------
+const DAY=864e5;
+const demoDb={sites:[
+  {name:"alice",mode:"redirect",title:"alice",content:"",target:"https://alice-shop.netlify.app",status:"active",expires_at:Date.now()+320*DAY},
+  {name:"studio",mode:"page",title:"Jallow Studio",content:"Wedding photography. Message us to book a date.",target:null,status:"active",expires_at:null},
+],recs:{alice:[{id:1,host:"@",type:"MX",value:"10 mail.example.com",ttl:300},{id:2,host:"_dmarc",type:"TXT",value:"v=DMARC1; p=none",ttl:300}]},next:10};
+const demoRoute=(p,m,b)=>{
+  const sub=p.split("/").filter(Boolean);
+  if(p==="/me")return{email:"amina@example.com",base:"safe.gm",max:5,isAdmin:true,dns:true,currency:"USD",priceDefault:10,priceShort:50,shortMax:4,payInfo:"Send the amount by mobile money, then message us the payment note."};
+  if(p==="/sites"&&m==="GET")return demoDb.sites.map(s=>({...s,price:s.name.length<=4?50:10}));
+  if(p==="/sites"&&m==="POST"){demoDb.sites.push({name:b.name,mode:"page",title:b.name,content:b.content,target:null,status:"active",expires_at:null});return{ok:true}}
+  if(sub[0]==="available")return{available:!["amina","shop","kora","alice"].includes(sub[1])};
+  if(sub[0]==="sites"&&sub[2]==="records"){
+    const r=demoDb.recs[sub[1]]??=[];
+    if(m==="GET")return r.slice();
+    if(m==="POST"){if(!b.value)throw new Error("Enter a value for the record.");r.push({id:demoDb.next++,host:b.host||"@",type:b.type,value:b.value,ttl:300});return{ok:true}}
+    if(m==="DELETE"){const i=r.findIndex(x=>x.id==sub[3]);if(i>=0)r.splice(i,1);return{ok:true}}
+  }
+  if(sub[0]==="sites"&&m==="PUT"){Object.assign(demoDb.sites.find(s=>s.name===sub[1]),{mode:b.mode,target:b.target,title:b.title,content:b.content});return{ok:true}}
+  if(sub[0]==="sites"&&m==="DELETE"){demoDb.sites=demoDb.sites.filter(s=>s.name!==sub[1]);return{ok:true}}
+  if(p==="/admin/overview")return{sites:demoDb.sites.map(s=>({...s,email:"amina@example.com"})),reports:[{id:1,site:"studio",reason:"Looks like a fake bank page",created_at:Date.now()}]};
+  if(sub[0]==="admin"&&sub[3]==="paid"){const s=demoDb.sites.find(x=>x.name===sub[2]);s.expires_at=Math.max(Date.now(),s.expires_at||0)+365*DAY;return{ok:true}}
+  return{ok:true};
+};
+const mock=(p,m,b)=>new Promise((res,rej)=>setTimeout(()=>{try{res(demoRoute(p,m,b))}catch(e){rej(e)}},150));
+
+init();
+</script>
+</body>
+</html>

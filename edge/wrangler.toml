@@ -1,0 +1,16 @@
+name = "safe-edge"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Every customer name, like alice.safe.gm. The main site (safe.gm itself) is not matched and stays on Netlify.
+routes = [
+  { pattern = "*.safe.gm/*", zone_name = "safe.gm" }
+]
+
+[vars]
+BASE_DOMAIN = "safe.gm"
+
+# Secret (not in this file). Set it once with:
+#   npx wrangler secret put DATABASE_URL
+# and paste the safe_edge (read-only) connection string from db/edge-role.sql.

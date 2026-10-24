@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>safe.gm: your own name on the web</title>
+<meta name="description" content="Claim a short web address like amina.safe.gm and point it to your shop, portfolio or project. One payment a year.">
+<meta name="theme-color" content="#1236C8">
+<meta property="og:title" content="safe.gm: your own name on the web">
+<meta property="og:description" content="Claim a short web address like amina.safe.gm. One payment a year.">
+<meta property="og:type" content="website">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/base.css">
+<script>document.documentElement.classList.add("js")</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"What is a safe.gm name?","acceptedAnswer":{"@type":"Answer","text":"A web address under safe.gm, like amina.safe.gm. You don't need to buy or manage a domain of your own."}},
+{"@type":"Question","name":"Do I need my own website?","acceptedAnswer":{"@type":"Answer","text":"No. You can write a simple page from your dashboard, or point your name at a site you already have."}},
+{"@type":"Question","name":"How do I pay?","acceptedAnswer":{"@type":"Answer","text":"After you reserve a name, your dashboard shows the price and how to pay. Once payment is confirmed, the name goes live for a year."}},
+{"@type":"Question","name":"What if I forget to renew?","acceptedAnswer":{"@type":"Answer","text":"Your page stops on the expiry date. You then have 30 days to renew before the name is released."}}]}</script>
+<style>
+/* ---------- top ticker + nav ---------- */
+.ticker{background:#0A1F7A;color:#fff;font-size:14px;text-align:center;padding:9px 16px}
+.ticker a{color:#fff;font-weight:700;text-decoration:none;white-space:nowrap}
+.ticker a:hover{text-decoration:underline}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0}
+.logo{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font:800 24px/1 var(--display);letter-spacing:-.03em}
+.logo svg{width:32px;height:32px;border-radius:8px;flex:none}
+.top nav{display:flex;align-items:center;gap:22px}
+.top nav a.t{color:#fff;text-decoration:none;font-weight:600;opacity:.88}
+.top nav a.t:hover{opacity:1}
+@media (max-width:860px){.top nav a.t.hide-sm{display:none}}
+@media (max-width:420px){.top nav{gap:12px}.top nav .btn{padding:9px 13px}}
+
+/* ---------- hero: centered search, starfield, curved bottom ---------- */
+.hero{position:relative;color:#fff;overflow:hidden;
+  background:
+    radial-gradient(2px 2px at 12% 30%,rgba(255,255,255,.75),transparent 60%),
+    radial-gradient(2px 2px at 28% 70%,rgba(255,255,255,.55),transparent 60%),
+    radial-gradient(1.5px 1.5px at 44% 18%,rgba(255,255,255,.7),transparent 60%),
+    radial-gradient(2px 2px at 63% 56%,rgba(255,255,255,.5),transparent 60%),
+    radial-gradient(1.5px 1.5px at 78% 24%,rgba(255,255,255,.8),transparent 60%),
+    radial-gradient(2px 2px at 91% 62%,rgba(255,255,255,.55),transparent 60%),
+    radial-gradient(900px 520px at 88% -10%,rgba(255,255,255,.16),transparent 60%),
+    radial-gradient(700px 480px at -5% 105%,rgba(23,128,60,.45),transparent 60%),
+    radial-gradient(600px 380px at 105% 95%,rgba(214,24,46,.30),transparent 60%),
+    linear-gradient(160deg,#1236C8,#0C2796);
+  padding-bottom:150px}
+.hero::after{content:"";position:absolute;left:-10%;right:-10%;bottom:-120px;height:220px;background:var(--paper);border-radius:50% 50% 0 0/100% 100% 0 0}
+.orb{position:absolute;border-radius:50%;pointer-events:none;filter:blur(1px)}
+.orb.a{width:340px;height:340px;left:-120px;top:150px;background:radial-gradient(circle at 35% 35%,rgba(255,255,255,.22),rgba(255,255,255,.04) 60%,transparent 70%);border:1px solid rgba(255,255,255,.14)}
+.orb.b{width:160px;height:160px;right:6%;top:120px;background:radial-gradient(circle at 35% 35%,rgba(255,215,120,.55),rgba(214,24,46,.15) 60%,transparent 72%);animation:float 9s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
+@media (max-width:700px){.orb{display:none}}
+
+.hero .center{position:relative;z-index:1;text-align:center;max-width:860px;margin:0 auto}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;margin-top:clamp(20px,5vw,48px);background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:6px 14px 6px 8px;font-size:14px;font-weight:600}
+.eyebrow i{width:10px;height:10px;border-radius:50%;background:#52D07F;box-shadow:0 0 0 4px rgba(82,208,127,.25);flex:none;margin-left:6px}
+.hero h1{font-size:clamp(42px,9vw,86px);font-weight:800;letter-spacing:-.04em;margin-top:18px}
+.hero h1 em{font-style:normal;background:linear-gradient(90deg,#fff,#FFD27A);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero .sub{margin:16px auto 0;font-size:clamp(17px,2.3vw,20px);max-width:34em;opacity:.92}
+
+.switch{display:inline-flex;margin-top:30px;background:rgba(255,255,255,.14);border-radius:999px;padding:4px}
+.switch button{border:0;background:transparent;color:#fff;font:600 14px var(--body);padding:8px 18px;border-radius:999px;cursor:pointer}
+.switch button[aria-pressed="true"]{background:#fff;color:#0C2796}
+.hero .addr{margin:12px auto 0;max-width:760px;text-align:left}
+.bulk{margin:12px auto 0;max-width:760px;background:#fff;border-radius:24px;padding:14px;display:grid;gap:10px;text-align:left;box-shadow:0 10px 30px -12px rgba(5,15,70,.55)}
+.bulk[hidden],.addr[hidden]{display:none}
+.bulk textarea{border:1.5px solid #DCE2EE;background:#fff;color:#0B1B3A;min-height:112px;font:600 17px/1.5 var(--body);resize:vertical}
+.bulk .row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;color:#4A5873;font-size:14px}
+
+.chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.chips>span{background:rgba(255,255,255,.14);border-radius:8px;padding:5px 11px;font-size:14px}
+.chips b{font-family:var(--display)}
+
+#status{min-height:64px;margin:18px auto 0;max-width:760px;font-size:17px}
+#status .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 14px}
+#status .good{font-weight:700}
+#status .chip{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:999px;padding:7px 14px;font:600 15px var(--body);cursor:pointer}
+#status .chip:hover{background:rgba(255,255,255,.28)}
+#status .note{opacity:.75;font-size:14px;margin-top:6px}
+.rows{display:grid;gap:6px;text-align:left}
+.r{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.1);border-radius:12px;padding:9px 12px;flex-wrap:wrap}
+.r b{flex:1 1 180px;font-family:var(--display);font-size:18px;word-break:break-all}
+.r .s{font-size:14px;opacity:.85}
+.r .s.ok{color:#8BF0AE;opacity:1;font-weight:700}
+
+/* ---------- sticky search ---------- */
+.sticky{position:fixed;left:0;right:0;top:0;z-index:40;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line);transform:translateY(-110%);transition:transform .25s ease}
+.sticky.on{transform:none}
+.sticky .wrap{display:flex;align-items:center;gap:14px;padding-top:10px;padding-bottom:10px}
+.sticky .logo{color:var(--ink);font-size:20px}
+.sticky .logo svg{width:28px;height:28px}
+.sticky form{flex:1;display:flex;align-items:center;gap:6px;background:var(--paper);border:1.5px solid var(--line);border-radius:999px;padding:4px 4px 4px 16px;max-width:620px;margin-left:auto}
+.sticky input{border:0;background:transparent;padding:8px 0;font:700 18px var(--display);min-width:0;box-shadow:none}
+.sticky input:focus{box-shadow:none}
+.sticky .sfx{font:700 18px var(--display);color:var(--ink-2);white-space:nowrap}
+@media (max-width:600px){.sticky .logo span{display:none}.sticky .sfx{display:none}}
+
+/* ---------- sections ---------- */
+.sec{padding:84px 0}
+.sec.tight{padding-top:20px}
+.head{text-align:center;max-width:720px;margin:0 auto}
+.head h2{font-size:clamp(30px,5.6vw,50px);font-weight:800;letter-spacing:-.035em}
+.head p{margin-top:12px;font-size:18px;color:var(--ink-2)}
+.kicker{display:inline-block;font:700 13px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--river);margin-bottom:12px}
+
+/* category tabs + idea cards */
+.cats{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:28px}
+.cats button{border:0;background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line);font:600 15px var(--body);padding:10px 18px;border-radius:999px;cursor:pointer}
+.cats button:hover{background:var(--river-soft)}
+.cats button[aria-selected="true"]{background:var(--river);color:var(--on-river);box-shadow:none}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:30px}
+@media (max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:600px){.grid{grid-template-columns:1fr}}
+.card{position:relative;background:var(--surface);border:1.5px solid var(--line);border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:10px;transition:transform .2s,box-shadow .2s,border-color .2s}
+.card:hover{transform:translateY(-4px);box-shadow:0 22px 40px -24px rgba(12,39,150,.45);border-color:color-mix(in srgb,var(--c) 45%,var(--line))}
+.card[hidden]{display:none}
+.card .tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;background:var(--river-soft);color:var(--river)}
+.tag.g{background:var(--bank-soft);color:var(--bank)}
+.tag.r{background:var(--flag-soft);color:var(--flag)}
+.card .eb{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;color:var(--c)}
+.card .eb svg{width:20px;height:20px}
+.card .nm{font:800 clamp(21px,2.6vw,25px)/1.15 var(--display);letter-spacing:-.025em;overflow-wrap:anywhere}
+.card .nm>span{white-space:nowrap}
+.card .nm span{color:var(--ink-2);font-weight:700}
+.card p{color:var(--ink-2);font-size:15px}
+.card .btn{margin-top:auto;align-self:stretch}
+
+/* showcase: modes + live phone */
+.show{display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center}
+@media (max-width:900px){.show{grid-template-columns:1fr}}
+.show h2{font-size:clamp(30px,5vw,48px);font-weight:800;letter-spacing:-.035em}
+.show .lead{margin-top:12px;font-size:18px;color:var(--ink-2);max-width:32em}
+.modes{display:grid;gap:10px;margin-top:26px}
+.mode{display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:start;text-align:left;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:16px;padding:16px;cursor:pointer;font:inherit;transition:border-color .2s,background .2s}
+.mode:hover{border-color:var(--river)}
+.mode[aria-pressed="true"]{border-color:var(--river);background:var(--river-soft)}
+.mode .ic{width:44px;height:44px;border-radius:12px;background:var(--river);color:#fff;display:grid;place-items:center}
+.mode b{display:block;font:700 19px/1.2 var(--display)}
+.mode span{color:var(--ink-2);font-size:15px}
+.stage{position:relative;display:grid;place-items:center;padding:20px 0}
+.stage::before{content:"";position:absolute;width:min(420px,90%);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--river) 28%,transparent),transparent 65%)}
+.phone{position:relative;width:min(300px,76vw);aspect-ratio:9/18.5;background:#0B1B3A;border-radius:44px;padding:10px;box-shadow:0 40px 80px -30px rgba(5,15,70,.6),inset 0 0 0 2px rgba(255,255,255,.12);transform:rotate(-3deg);animation:float 7s ease-in-out infinite}
+.notch{position:absolute;top:18px;left:50%;transform:translateX(-50%);width:84px;height:22px;background:#0B1B3A;border-radius:999px;z-index:2}
+.screen{background:#F4F6FB;border-radius:34px;height:100%;overflow:hidden;color:#0B1B3A;display:flex;flex-direction:column}
+.screen .bar{margin:44px 12px 0;background:#fff;border-radius:999px;padding:8px 12px;display:flex;gap:6px;align-items:center;font:700 13px var(--display);box-shadow:0 1px 3px rgba(0,0,0,.08);white-space:nowrap;overflow:hidden}
+.screen .bar svg{color:#17803C;flex:none}
+.screen .bar span{overflow:hidden;text-overflow:ellipsis}
+.pg{flex:1;display:flex;flex-direction:column;margin-top:12px;transition:opacity .25s}
+.pg.fade{opacity:0}
+.cover{height:92px;background:linear-gradient(135deg,#1236C8,#17803C);position:relative}
+.av{position:absolute;left:50%;bottom:-30px;transform:translateX(-50%);width:64px;height:64px;border-radius:50%;background:#D6182E;border:4px solid #F4F6FB;color:#fff;display:grid;place-items:center;font:800 26px var(--display)}
+.pg h4{margin:40px 12px 0;text-align:center;font:800 20px/1.1 var(--display);letter-spacing:-.02em;word-break:break-word}
+.pg p{margin:6px 14px 0;text-align:center;font-size:12px;color:#4A5873}
+.links{display:grid;gap:8px;margin:16px 16px 0}
+.links i{display:block;font-style:normal;background:#fff;border-radius:12px;padding:10px;text-align:center;font-size:13px;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.redirect{flex:1;display:grid;place-items:center;text-align:center;padding:20px;gap:10px}
+.redirect .spin{width:46px;height:46px;border-radius:50%;border:4px solid #DCE2EE;border-top-color:#1236C8;animation:spin 1s linear infinite;margin:0 auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+.float-chip{position:absolute;z-index:3;background:var(--surface);color:var(--ink);border:1.5px solid var(--line);border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;display:flex;gap:6px;align-items:center;box-shadow:0 14px 30px -16px rgba(5,15,70,.5)}
+.float-chip svg{color:var(--bank)}
+.float-chip.one{top:14%;left:2%}
+.float-chip.two{bottom:16%;right:0;animation:float 8s ease-in-out infinite}
+@media (max-width:520px){.float-chip{display:none}}
+
+/* steps */
+.steps{list-style:none;padding:0;margin:44px 0 0;display:grid;grid-template-columns:repeat(3,1fr);gap:18px;counter-reset:s}
+.steps li{background:var(--surface);border:1.5px solid var(--line);border-radius:20px;padding:24px;position:relative;overflow:hidden}
+.steps .n{font:800 64px/1 var(--display);color:var(--river);letter-spacing:-.05em;opacity:.95}
+.steps h3{font-size:23px;margin-top:10px}
+.steps p{margin-top:8px;color:var(--ink-2)}
+@media (max-width:780px){.steps{grid-template-columns:1fr}}
+
+/* included */
+.incl{list-style:none;padding:0;margin:40px 0 0;display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.incl li{background:var(--surface);border:1.5px solid var(--line);border-radius:18px;padding:22px}
+.incl .ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--bank-soft);color:var(--bank)}
+.incl b{display:block;font:700 19px/1.25 var(--display);margin-top:14px}
+.incl span{display:block;margin-top:6px;color:var(--ink-2);font-size:15px}
+@media (max-width:900px){.incl{grid-template-columns:1fr 1fr}}
+@media (max-width:600px){.incl{grid-template-columns:1fr}}
+
+/* developers */
+.dev{background:#0B1B3A;color:#EAF0FF;border-radius:28px;padding:clamp(24px,5vw,52px);display:grid;grid-template-columns:1fr 1.1fr;gap:36px;align-items:center;position:relative;overflow:hidden}
+.dev::before{content:"";position:absolute;inset:0;background:radial-gradient(600px 300px at 100% 0,rgba(63,95,240,.35),transparent 60%);pointer-events:none}
+.dev>*{position:relative}
+.dev h2{font-size:clamp(28px,4.6vw,42px);font-weight:800;letter-spacing:-.03em}
+.dev p{margin-top:12px;color:#A9B6D3;font-size:17px}
+.dev .kicker{color:#8FA6FF}
+.term{background:#060E24;border:1px solid #25315A;border-radius:16px;overflow:hidden;font:500 14px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.term .tb{display:flex;gap:6px;padding:12px 14px;border-bottom:1px solid #25315A}
+.term .tb i{width:11px;height:11px;border-radius:50%;background:#25315A}
+.term .tb i:nth-child(1){background:#D6182E}.term .tb i:nth-child(2){background:#F2B84B}.term .tb i:nth-child(3){background:#17803C}
+.term table{width:100%;border-collapse:collapse}
+.term td,.term th{padding:9px 14px;text-align:left;border-bottom:1px solid #16224D;white-space:nowrap}
+.term th{color:#6F7FA6;font-weight:600;font-size:12px;letter-spacing:.06em}
+.term td:first-child{color:#8BF0AE;font-weight:700}
+.term td:last-child{color:#EAF0FF;white-space:normal;word-break:break-all}
+@media (max-width:860px){.dev{grid-template-columns:1fr}}
+
+/* pricing */
+.plans{margin-top:40px;display:grid;grid-template-columns:1.35fr 1fr;gap:20px}
+.plan{border-radius:24px;padding:30px;border:1.5px solid var(--line);background:var(--surface)}
+.plan.main{background:linear-gradient(160deg,#1236C8,#0C2796);color:#fff;border-color:transparent;position:relative;overflow:hidden}
+.plan.main::after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,.08)}
+.plan .amt{font:800 clamp(52px,9vw,84px)/1 var(--display);letter-spacing:-.04em;margin-top:10px}
+.plan .amt small{font:600 18px var(--body);letter-spacing:0;opacity:.8;margin-left:6px}
+.plan h3{font-size:22px}
+.plan p{margin-top:10px;opacity:.92;max-width:26em}
+.plan ul{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:8px}
+.plan li{display:flex;gap:10px;align-items:flex-start}
+.plan li svg{flex:none;margin-top:3px}
+.plan .btn{margin-top:24px}
+.plan.short .amt{font-size:clamp(40px,7vw,58px)}
+.plan.short p,.plan.short li{color:var(--ink-2)}
+.plan.short li svg{color:var(--bank)}
+.honest{margin-top:20px;display:flex;gap:12px;align-items:center;background:var(--sun-soft);color:var(--sun);border-radius:14px;padding:14px 18px;font-weight:600}
+@media (max-width:780px){.plans{grid-template-columns:1fr}}
+
+/* faq */
+.faq{margin:36px auto 0;max-width:780px}
+.faq details{background:var(--surface);border:1.5px solid var(--line);border-radius:16px;margin-bottom:10px;padding:0 20px}
+.faq details[open]{border-color:var(--river)}
+.faq summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:16px;padding:18px 0;font:700 19px/1.3 var(--display);letter-spacing:-.01em}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";font-weight:500;font-size:26px;line-height:1;color:var(--river);transition:transform .2s}
+.faq details[open] summary::after{transform:rotate(45deg)}
+.faq details p{padding:0 0 18px;color:var(--ink-2)}
+
+/* closing band + footer */
+.close{background:linear-gradient(160deg,#1236C8,#0C2796);color:#fff;padding:80px 0;text-align:center;position:relative;overflow:hidden}
+.close h2{font-size:clamp(34px,7vw,64px);font-weight:800;max-width:13em;margin:0 auto;letter-spacing:-.04em}
+.close p{margin-top:14px;opacity:.9;font-size:18px}
+.close .btn{margin-top:28px;padding:16px 28px;font-size:17px}
+footer{padding:44px 0 calc(34px + env(safe-area-inset-bottom,0px));color:var(--ink-2);font-size:15px}
+.fgrid{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:28px}
+.fgrid b{display:block;color:var(--ink);font-family:var(--display);margin-bottom:10px}
+.fgrid a{display:block;color:var(--ink-2);text-decoration:none;padding:3px 0}
+.fgrid a:hover{color:var(--river)}
+.fgrid .logo{color:var(--ink);margin-bottom:12px}
+.fbot{margin-top:32px;padding-top:20px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px 24px;justify-content:space-between}
+@media (max-width:780px){.fgrid{grid-template-columns:1fr 1fr}.fgrid>div:first-child{grid-column:1/-1}}
+
+/* reveal on scroll */
+.js .reveal{opacity:0;transform:translateY(22px);transition:opacity .6s ease,transform .6s ease}
+.js .reveal.in{opacity:1;transform:none}
+</style>
+</head>
+<body>
+
+<div class="sticky" id="sticky" aria-hidden="true">
+  <div class="wrap">
+    <a class="logo" href="/" tabindex="-1"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1236C8"/><rect x="12" y="14" width="40" height="11" rx="2" fill="#D6182E"/><rect x="12" y="26.5" width="40" height="11" fill="#fff"/><rect x="12" y="29" width="40" height="6" fill="#1236C8"/><rect x="12" y="39" width="40" height="11" rx="2" fill="#17803C"/></svg><span class="base">safe.gm</span></a>
+    <form id="sform" autocomplete="off">
+      <label class="sr" for="sname">Pick your name</label>
+      <input id="sname" tabindex="-1" maxlength="30" placeholder="yourname" autocapitalize="none" autocorrect="off" spellcheck="false">
+      <span class="sfx">.<span class="base">safe.gm</span></span>
+      <button class="btn red small" tabindex="-1" type="submit">Check</button>
+    </form>
+  </div>
+</div>
+
+<header class="hero" id="try">
+  <div class="ticker">New: check up to 20 names at once with <a href="#try" data-bulk>Many names &rarr;</a></div>
+  <span class="orb a" aria-hidden="true"></span><span class="orb b" aria-hidden="true"></span>
+  <div class="wrap">
+    <div class="top">
+      <a class="logo" href="/" aria-label="safe.gm home">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#fff"/><rect x="12" y="14" width="40" height="11" rx="2" fill="#D6182E"/><rect x="12" y="26.5" width="40" height="11" fill="#fff" stroke="#E5EBFF"/><rect x="12" y="29" width="40" height="6" fill="#1236C8"/><rect x="12" y="39" width="40" height="11" rx="2" fill="#17803C"/></svg>
+        <span class="base">safe.gm</span>
+      </a>
+      <nav>
+        <a class="t hide-sm" href="#ideas">Ideas</a>
+        <a class="t hide-sm" href="#pricing">Pricing</a>
+        <a class="t hide-sm" href="#developers">Developers</a>
+        <a class="t" href="/app">Log in</a>
+        <a class="btn light small" href="/app">Sign up</a>
+      </nav>
+    </div>
+
+    <div class="center">
+      <span class="eyebrow"><i aria-hidden="true"></i>HTTPS on every name</span>
+      <h1>Your name. <em>On the web.</em></h1>
+      <p class="sub">Claim a short address like <b>amina.<span class="base">safe.gm</span></b> and point it to your shop, portfolio or project. Easy to say, easy to share.</p>
+
+      <div class="switch" role="group" aria-label="Search mode">
+        <button type="button" id="m1" aria-pressed="true">One name</button>
+        <button type="button" id="m2" aria-pressed="false">Many names</button>
+      </div>
+
+      <form class="addr" id="form" autocomplete="off">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+        <label class="sr" for="name">Pick your name</label>
+        <input id="name" name="name" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" placeholder="yourname">
+        <span class="suffix">.<span class="base">safe.gm</span></span>
+        <button class="btn red" type="submit">Search</button>
+      </form>
+
+      <form class="bulk" id="bform" hidden>
+        <label class="sr" for="bnames">Names to check</label>
+        <textarea id="bnames" placeholder="One name per line, or separate with commas&#10;amina&#10;jallow-tailors&#10;kora-band"></textarea>
+        <div class="row"><span>Up to 20 names at once.</span><button class="btn red" type="submit">Check all</button></div>
+      </form>
+
+      <div class="chips" aria-label="Prices">
+        <span><b>.<span class="base">safe.gm</span></b> <span data-p="default">USD 10</span>/yr</span>
+        <span><b>Short names</b> <span data-p="short">USD 50</span>/yr</span>
+        <span><b>HTTPS</b> included</span>
+      </div>
+
+      <div id="status" aria-live="polite"></div>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="sec tight" id="ideas">
+  <div class="wrap">
+    <div class="head reveal"><span class="kicker">Ideas</span><h2>What will you put on your name?</h2><p>Pick one to see if a name like it is free.</p></div>
+    <div class="cats reveal" role="tablist" aria-label="Idea categories">
+      <button role="tab" aria-selected="true" data-cat="all">All</button>
+      <button role="tab" aria-selected="false" data-cat="biz">Business</button>
+      <button role="tab" aria-selected="false" data-cat="me">Personal</button>
+      <button role="tab" aria-selected="false" data-cat="org">Community</button>
+      <button role="tab" aria-selected="false" data-cat="dev">Developers</button>
+    </div>
+    <div class="grid" id="cards"></div>
+  </div>
+</section>
+
+<section class="sec" id="modes" style="background:var(--surface)">
+  <div class="wrap show">
+    <div class="reveal">
+      <span class="kicker">Three ways to use it</span>
+      <h2>Point it wherever your project lives.</h2>
+      <p class="lead">Change it any time from your phone. The preview follows the name you typed above.</p>
+      <div class="modes">
+        <button class="mode" type="button" data-mode="page" aria-pressed="true"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></span><span><b>Write a simple page</b>No website yet? Add a title and a few lines and you're live.</span></button>
+        <button class="mode" type="button" data-mode="redirect" aria-pressed="false"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span><b>Send visitors on</b>Your name forwards to your Netlify, Shopify or Google site.</span></button>
+        <button class="mode" type="button" data-mode="proxy" aria-pressed="false"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg></span><span><b>Show your site here</b>Your project appears under your name and the address stays.</span></button>
+      </div>
+    </div>
+    <div class="stage reveal" aria-hidden="true">
+      <span class="float-chip one"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>Secure HTTPS</span>
+      <span class="float-chip two"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>Change any time</span>
+      <div class="phone"><span class="notch"></span>
+        <div class="screen">
+          <div class="bar"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span id="pv-url">yourname.safe.gm</span></div>
+          <div class="pg" id="pv"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="how">
+  <div class="wrap">
+    <div class="head reveal"><span class="kicker">How it works</span><h2>Three steps, then it's yours.</h2></div>
+    <ol class="steps">
+      <li class="reveal"><div class="n">1</div><h3>Pick a name</h3><p>Search above, create your free account and reserve it for 72 hours.</p></li>
+      <li class="reveal"><div class="n">2</div><h3>Pay for the year</h3><p>Your dashboard shows the price and how to pay. Once we confirm, your name goes live.</p></li>
+      <li class="reveal"><div class="n">3</div><h3>Point it anywhere</h3><p>Write a page, forward visitors, or show your own site. Change it whenever you like.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="sec tight" id="included">
+  <div class="wrap">
+    <div class="head reveal"><span class="kicker">Included</span><h2>Everything comes with every name.</h2></div>
+    <ul class="incl">
+      <li class="reveal"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><b>A secure connection</b><span>Your name opens with HTTPS, the padlock people look for.</span></li>
+      <li class="reveal"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span><b>Your own DNS records</b><span>A, AAAA, CNAME, MX and TXT for email and account checks.</span></li>
+      <li class="reveal"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><b>Fast, worldwide</b><span>Served from Cloudflare's global network, close to your visitors.</span></li>
+      <li class="reveal"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/></svg></span><b>Names people can trust</b><span>Names copying banks and big brands are blocked. Scam pages come down.</span></li>
+      <li class="reveal"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a5 5 0 0 1 5 5v3H7V7a5 5 0 0 1 5-5zM5 10h14v11H5z"/></svg></span><b>Your password stays with you</b><span>It's scrambled on your device before it's sent. We never see it.</span></li>
+      <li class="reveal"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><b>One payment a year</b><span>No monthly bills. Forget to renew? You get 30 days before it's released.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="sec" id="developers">
+  <div class="wrap">
+    <div class="dev reveal">
+      <div>
+        <span class="kicker">For developers</span>
+        <h2>Real DNS, not just a redirect.</h2>
+        <p>Point your name at your own server, add a blog on a sub-name, set up email and verify accounts. Changes usually go live within minutes.</p>
+        <a class="btn light" href="/app" style="margin-top:22px">Open the dashboard</a>
+      </div>
+      <div class="term" aria-label="Example DNS records">
+        <div class="tb"><i></i><i></i><i></i></div>
+        <table>
+          <tr><th>TYPE</th><th>NAME</th><th>VALUE</th></tr>
+          <tr><td>A</td><td>@</td><td>203.0.113.10</td></tr>
+          <tr><td>CNAME</td><td>blog</td><td>my-blog.netlify.app</td></tr>
+          <tr><td>MX</td><td>@</td><td>10 mail.example.com</td></tr>
+          <tr><td>TXT</td><td>_dmarc</td><td>v=DMARC1; p=none</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec tight" id="pricing">
+  <div class="wrap">
+    <div class="head reveal"><span class="kicker">Pricing</span><h2>Simple yearly pricing.</h2><p>Per name, per year. Everything above is included.</p></div>
+    <div class="plans">
+      <div class="plan main reveal">
+        <h3>Standard names</h3>
+        <div class="amt"><span data-p="default">USD 10</span><small>a year</small></div>
+        <p>Any name with <span data-p="min">5</span> or more characters, like <b>amina</b> or <b>kora-band</b>.</p>
+        <ul>
+          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>HTTPS, DNS records and a simple page</li>
+          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Forward or show any site you already have</li>
+          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>30-day grace period after expiry</li>
+        </ul>
+        <a class="btn light" href="#try" data-focus>Find my name</a>
+      </div>
+      <div class="plan short reveal">
+        <h3>Short names</h3>
+        <div class="amt"><span data-p="short">USD 50</span><small>a year</small></div>
+        <p>Names up to <span data-p="max">4</span> characters, like <b>kora</b> or <b>gm</b>. There are few of them, so they cost more.</p>
+        <ul>
+          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Everything in Standard</li>
+          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>The easiest names to say and remember</li>
+        </ul>
+      </div>
+    </div>
+    <div class="honest reveal"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>No teaser prices. The price you pay this year is the price you renew at.</div>
+  </div>
+</section>
+
+<section class="sec" id="faq">
+  <div class="wrap">
+    <div class="head reveal"><span class="kicker">FAQ</span><h2>Questions people ask.</h2></div>
+    <div class="faq">
+      <details><summary><span>What is a <span class="base">safe.gm</span> name?</span></summary><p>A web address under <span class="base">safe.gm</span>, like amina.<span class="base">safe.gm</span>. You don't need to buy or manage a domain of your own.</p></details>
+      <details><summary>Do I need my own website?</summary><p>No. You can write a simple page from your dashboard, or point your name at a site you already have.</p></details>
+      <details><summary>How do I pay?</summary><p>After you reserve a name, your dashboard shows the price and how to pay. Once your payment is confirmed, the name goes live for a year.</p></details>
+      <details><summary>Can I check many names at once?</summary><p>Yes. Choose "Many names" above the search box and paste up to 20 names.</p></details>
+      <details><summary>Can I use my own server?</summary><p>Yes. Add A, AAAA or CNAME records in your dashboard. You can also add MX and TXT records for email and account checks.</p></details>
+      <details><summary>What if I forget to renew?</summary><p>Your page stops working on the expiry date. You then have 30 days to renew before the name is released to someone else.</p></details>
+      <details><summary>Can my name be taken away?</summary><p>Not while it's paid up and used honestly. Pages used for scams or phishing are suspended, and names that copy banks or big brands can't be reserved.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="close">
+  <div class="wrap">
+    <h2>Your name is waiting. Is it free?</h2>
+    <p>Check in two seconds. No account needed to search.</p>
+    <a class="btn red" href="#try" data-focus>Check your name</a>
+  </div>
+</section>
+</main>
+
+<div class="flag thin" role="presentation"></div>
+<footer>
+  <div class="wrap">
+    <div class="fgrid">
+      <div>
+        <a class="logo" href="/"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1236C8"/><rect x="12" y="14" width="40" height="11" rx="2" fill="#D6182E"/><rect x="12" y="26.5" width="40" height="11" fill="#fff"/><rect x="12" y="29" width="40" height="6" fill="#1236C8"/><rect x="12" y="39" width="40" height="11" rx="2" fill="#17803C"/></svg><span class="base">safe.gm</span></a>
+        <p>Short, memorable web addresses for people, shops and projects.</p>
+      </div>
+      <div><b>Product</b><a href="#try" data-focus>Search names</a><a href="#ideas">Ideas</a><a href="#pricing">Pricing</a><a href="#developers">Developers</a></div>
+      <div><b>Account</b><a href="/app">Log in</a><a href="/app">Create account</a></div>
+      <div><b>Help</b><a href="#faq">FAQ</a><a href="/app#report">Report abuse</a></div>
+    </div>
+    <div class="fbot"><span>&copy; <span id="yr"></span> <span class="base">safe.gm</span>. All rights reserved.</span></div>
+  </div>
+</footer>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+let BASE="safe.gm",CFG={currency:"USD",priceDefault:10,priceShort:50,shortMax:4};
+const H=location.hostname;
+const LIVE=/^(www\.)?safe\.gm$/.test(H)||H==="localhost"||H==="127.0.0.1"; // anywhere else (a preview) simulates the name check
+const NAME_RE=/^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/;
+const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+$("#yr").textContent=new Date().getFullYear();
+
+// ---- config ----
+function showConfig(){
+  $$(".base").forEach(e=>e.textContent=BASE);
+  const money=n=>CFG.currency+" "+n;
+  $$("[data-p]").forEach(e=>{const k=e.dataset.p;
+    e.textContent=k==="default"?money(CFG.priceDefault):k==="short"?money(CFG.priceShort):k==="max"?CFG.shortMax:CFG.shortMax+1});
+  preview();
+}
+if(LIVE)fetch("/api/config").then(r=>r.json()).then(c=>{
+  if(c.base)BASE=c.base;
+  if(c.priceDefault!=null)CFG={...CFG,currency:c.currency,priceDefault:c.priceDefault,priceShort:c.priceShort,shortMax:c.shortMax};
+  showConfig();
+}).catch(()=>{});
+
+const price=n=>CFG.currency+" "+(n.length<=CFG.shortMax?CFG.priceShort:CFG.priceDefault);
+const clean=s=>s.toLowerCase().trim().replace(/\s+/g,"-");
+async function isFree(name){
+  if(LIVE){const r=await fetch("/api/available/"+encodeURIComponent(name));return (await r.json()).available===true}
+  await new Promise(r=>setTimeout(r,250+Math.random()*250)); // preview only: pretend to ask the server
+  return !["amina","shop","kora","alice","studio","jallow","bank","paypal","gm"].includes(name)&&!/paypal|bank|binance|google/.test(name);
+}
+
+// ---- single name check ----
+const input=$("#name"),status=$("#status");
+let timer,seq=0;
+const say=nodes=>status.replaceChildren(...nodes);
+const idle=()=>say([el("span",{style:"opacity:.85",textContent:"Type a name to see if it's free."})]);
+const claimBtn=n=>el("a",{className:"btn light small",href:"/app#claim="+n,textContent:"Claim "+n});
+
+async function check(name){
+  const mine=++seq;
+  if(!name)return idle();
+  if(!NAME_RE.test(name))return say([el("span",{textContent:"Use 1 to 30 letters, numbers or hyphens. A hyphen can't be first or last."})]);
+  say([el("span",{textContent:"Checking "+name+"."+BASE+"…"})]);
+  let free;
+  try{free=await isFree(name)}catch{if(mine===seq)say([el("span",{textContent:"Can't check right now. Try again in a moment."})]);return}
+  if(mine!==seq)return;
+  const full=name+"."+BASE;
+  if(free){
+    const nodes=[el("div",{className:"row"},el("span",{className:"good",textContent:"✓ "+full+" is free."}),claimBtn(name),el("span",{style:"opacity:.85",textContent:price(name)+" a year"}))];
+    if(!LIVE)nodes.push(el("div",{className:"note",textContent:"Preview: this check is simulated."}));
+    return say(nodes);
+  }
+  say([el("span",{textContent:"Sorry, "+full+" is taken. Finding free ones like it…"})]);
+  const cands=[name+"-gm","my"+name,name+"hq","get"+name,name+"online"].filter(a=>NAME_RE.test(a));
+  const res=await Promise.all(cands.map(a=>isFree(a).then(f=>f&&a).catch(()=>false)));
+  if(mine!==seq)return;
+  const alts=res.filter(Boolean).slice(0,4);
+  say([el("div",{className:"row"},el("span",{textContent:full+" is taken."+(alts.length?" These are free:":" Try another name.")}),
+    ...alts.map(a=>el("button",{className:"chip",type:"button",textContent:a,onclick:()=>{input.value=a;preview();check(a)}})))]);
+}
+$("#form").addEventListener("submit",e=>{e.preventDefault();check(clean(input.value))});
+input.addEventListener("input",()=>{preview();clearTimeout(timer);const v=clean(input.value);if(!v){seq++;return idle()}timer=setTimeout(()=>check(v),400)});
+idle();
+
+// ---- many names ----
+function setMode(bulk){
+  $("#m1").setAttribute("aria-pressed",!bulk);$("#m2").setAttribute("aria-pressed",bulk);
+  $("#form").hidden=bulk;$("#bform").hidden=!bulk;seq++;
+  bulk?(status.replaceChildren(),$("#bnames").focus()):(idle(),input.focus());
+}
+$("#m1").onclick=()=>setMode(false);$("#m2").onclick=()=>setMode(true);
+$("[data-bulk]").addEventListener("click",()=>setMode(true));
+$("#bform").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const names=[...new Set($("#bnames").value.split(/[\s,;]+/).map(clean).filter(Boolean))].slice(0,20);
+  if(!names.length)return $("#bnames").focus();
+  const mine=++seq,list=el("div",{className:"rows"});
+  status.replaceChildren(list);
+  const rows=names.map(n=>{const s=el("span",{className:"s",textContent:"Checking…"}),r=el("div",{className:"r"},el("b",{textContent:n+"."+BASE}),s);list.append(r);return{n,r,s}});
+  let i=0;
+  const work=async()=>{while(i<rows.length&&mine===seq){const x=rows[i++];
+    if(!NAME_RE.test(x.n)){x.s.textContent="Not a valid name";continue}
+    try{const f=await isFree(x.n);if(mine!==seq)return;
+      if(f){x.s.className="s ok";x.s.textContent="Free · "+price(x.n)+"/yr";x.r.append(claimBtn(x.n))}else x.s.textContent="Taken"}
+    catch{x.s.textContent="Couldn't check"}}};
+  await Promise.all([work(),work(),work(),work()]);
+  if(!LIVE&&mine===seq)status.append(el("div",{className:"note",textContent:"Preview: these checks are simulated."}));
+});
+
+// ---- typed placeholder: the one animated moment in the bar ----
+if(!matchMedia("(prefers-reduced-motion: reduce)").matches){
+  const names=["amina","jallow-tailors","kora-band","fatou-cakes","lions-fc"];
+  let i=0,j=0,del=false,live=true;
+  input.addEventListener("focus",()=>{live=false;input.placeholder="yourname"});
+  (function tick(){
+    if(!live||input.value)return setTimeout(tick,600);
+    const n=names[i];j+=del?-1:1;input.placeholder=n.slice(0,j)||"yourname";
+    if(!del&&j===n.length){del=true;return setTimeout(tick,1300)}
+    if(del&&j===0){del=false;i=(i+1)%names.length}
+    setTimeout(tick,del?45:95);
+  })();
+}
+
+// ---- idea cards ----
+const IC={
+  shop:'<path d="M3 7h18l-2 11H5z"/><path d="M8 7a4 4 0 0 1 8 0"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  music:'<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+  ball:'<circle cx="12" cy="12" r="9"/><path d="M12 7l4 3-1.5 5h-5L8 10z"/>',
+  cake:'<path d="M4 21h16v-8H4zM4 16h16M12 13V9M10 5c0 1 2 1 2 0s-2-2 0-3c2 1 0 2 0 3"/>',
+  cam:'<rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13" r="4"/><path d="M8 7l2-3h4l2 3"/>',
+  school:'<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 3 9 3 12 0v-5"/>',
+  code:'<path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/>',
+  heart:'<path d="M12 21s-8-5-8-11a5 5 0 0 1 8-3 5 5 0 0 1 8 3c0 6-8 11-8 11z"/>'
+};
+const IDEAS=[
+  {cat:"biz",n:"jallow-tailors",t:"Tailor shop",d:"Show your designs and take orders on WhatsApp.",ic:"shop",c:"#D6182E",tags:[["Popular","r"]]},
+  {cat:"me",n:"fatou-ceesay",t:"Portfolio or CV",d:"One link for your work, your CV and how to reach you.",ic:"user",c:"#1236C8",tags:[["Personal",""]]},
+  {cat:"org",n:"kora-band",t:"Band or artist",d:"Songs, upcoming shows and booking in one place.",ic:"music",c:"#7B4CE9",tags:[["Creative",""]]},
+  {cat:"org",n:"lions-fc",t:"Football club",d:"Fixtures, results and the team sheet for your fans.",ic:"ball",c:"#17803C",tags:[["Community","g"]]},
+  {cat:"biz",n:"fatou-cakes",t:"Home bakery",d:"Your menu, prices and a button to order.",ic:"cake",c:"#B45309",tags:[["Small business","g"]]},
+  {cat:"me",n:"ndey-photos",t:"Photographer",d:"A gallery link that looks good on any phone.",ic:"cam",c:"#0E7490",tags:[["Creative",""]]},
+  {cat:"org",n:"bright-academy",t:"School or madrassa",d:"Notices, results and admissions for parents.",ic:"school",c:"#1236C8",tags:[["Education",""]]},
+  {cat:"dev",n:"lamin-dev",t:"Developer project",d:"Point it at Netlify, Vercel or your own server.",ic:"code",c:"#0B1B3A",tags:[["DNS records","r"]]},
+  {cat:"org",n:"hope-cares",t:"Charity or event",d:"Share the cause, the date and how to give.",ic:"heart",c:"#D6182E",tags:[["Non-profit","g"]]}
+];
+const cards=$("#cards");
+IDEAS.forEach(x=>{
+  const card=el("article",{className:"card reveal"});card.dataset.cat=x.cat;card.style.setProperty("--c",x.c);
+  card.innerHTML=`<div class="tags">${x.tags.map(([t,k])=>`<span class="tag ${k}">${t}</span>`).join("")}</div>
+    <div class="eb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[x.ic]}</svg>${x.t}</div>`;
+  card.append(el("div",{className:"nm"},x.n,el("span",{},".",el("span",{className:"base",textContent:BASE}))),el("p",{textContent:x.d}));
+  const b=el("button",{className:"btn ghost",type:"button",textContent:"Check "+x.n});
+  b.onclick=()=>{setMode(false);input.value=x.n;preview();document.getElementById("try").scrollIntoView({behavior:"smooth"});check(x.n)};
+  card.append(b);cards.append(card);
+});
+$$(".cats button").forEach(t=>t.addEventListener("click",()=>{
+  $$(".cats button").forEach(o=>o.setAttribute("aria-selected",o===t));
+  $$(".card").forEach(c=>c.hidden=!(t.dataset.cat==="all"||c.dataset.cat===t.dataset.cat));
+}));
+
+// ---- live phone preview ----
+let MODE="page";
+function title(n){return n.split("-").filter(Boolean).map(w=>w[0].toUpperCase()+w.slice(1)).join(" ")}
+function preview(){
+  const n=clean(input?.value||"")||"yourname",pv=$("#pv");
+  $("#pv-url").textContent=n+"."+BASE;
+  pv.classList.add("fade");
+  setTimeout(()=>{
+    pv.replaceChildren();
+    if(MODE==="redirect"){
+      pv.append(el("div",{className:"redirect"},el("div",{},el("div",{className:"spin"}),el("p",{style:"margin-top:14px;font-weight:700;color:#0B1B3A;font-size:14px",textContent:"Taking you to"}),el("p",{textContent:n+"-shop.netlify.app"}))));
+    }else{
+      const cover=el("div",{className:"cover"},el("div",{className:"av",textContent:n[0].toUpperCase()}));
+      if(MODE==="proxy")cover.style.background="linear-gradient(135deg,#0B1B3A,#7B4CE9)";
+      pv.append(cover,el("h4",{textContent:title(n)}),
+        el("p",{textContent:MODE==="proxy"?"Your own site, shown under your name":"Made with a simple page"}),
+        el("div",{className:"links"},...(MODE==="proxy"?["Home","Shop","About us"]:["Message on WhatsApp","Find us","Prices"]).map(t=>el("i",{textContent:t}))));
+    }
+    pv.classList.remove("fade");
+  },160);
+}
+$$(".mode").forEach(b=>b.addEventListener("click",()=>{MODE=b.dataset.mode;$$(".mode").forEach(o=>o.setAttribute("aria-pressed",o===b));preview()}));
+preview();
+
+// ---- sticky search bar ----
+const sticky=$("#sticky"),sname=$("#sname");
+const setSticky=on=>{sticky.classList.toggle("on",on);sticky.setAttribute("aria-hidden",!on);sticky.querySelectorAll("[tabindex]").forEach(x=>x.tabIndex=on?0:-1)};
+if("IntersectionObserver"in window){
+  new IntersectionObserver(([e])=>setSticky(!e.isIntersecting&&e.boundingClientRect.top<0)).observe($("#status"));
+}
+$("#sform").addEventListener("submit",e=>{e.preventDefault();const v=clean(sname.value);setMode(false);input.value=v;preview();document.getElementById("try").scrollIntoView({behavior:"smooth"});check(v)});
+
+// ---- links that should focus the search ----
+$$("[data-focus]").forEach(a=>a.addEventListener("click",()=>{setMode(false);setTimeout(()=>input.focus({preventScroll:true}),400)}));
+
+// ---- reveal on scroll ----
+const rv=$$(".reveal");
+if("IntersectionObserver"in window){
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}}),{rootMargin:"0px 0px -8% 0px"});
+  rv.forEach(x=>io.observe(x));
+}else rv.forEach(x=>x.classList.add("in"));
+</script>
+</body>
+</html>
