@@ -1,5 +1,5 @@
 /* safe.gm design tokens, shared by the landing page and the dashboard.
-   Identity: river blue, flag red and bank green, set in Bricolage Grotesque + Instrument Sans. */
+   Identity: river blue with violet accents, set in Bricolage Grotesque + Instrument Sans. */
 @font-face{font-family:"Bricolage Grotesque Variable";font-style:normal;font-display:swap;font-weight:200 800;src:url(/fonts/bricolage-grotesque-latin-wght-normal.woff2) format("woff2-variations")}
 @font-face{font-family:"Instrument Sans Variable";font-style:normal;font-display:swap;font-weight:400 700;src:url(/fonts/instrument-sans-latin-wght-normal.woff2) format("woff2-variations")}
 
@@ -43,8 +43,8 @@ a{color:var(--river)}
 :focus-visible{outline:3px solid var(--river);outline-offset:2px;border-radius:6px}
 .wrap{max-width:1120px;margin:0 auto;padding:0 20px}
 
-/* The flag stripes: red / white / blue / white / green. Used as a divider and as the dashboard's top edge. */
-.flag{height:14px;background:linear-gradient(#D6182E 0 33%,#fff 33% 39%,#1236C8 39% 61%,#fff 61% 67%,#17803C 67% 100%)}
+/* Brand line: blue to violet. Used as a divider and as the dashboard's top edge. */
+.flag{height:14px;background:linear-gradient(90deg,#1236C8,#5B6CFF 50%,#8B5CF6)}
 .flag.thin{height:6px}
 
 /* buttons + fields */

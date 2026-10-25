@@ -7,7 +7,8 @@ const json = (d, status = 200, headers = {}) =>
   new Response(JSON.stringify(d), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers } });
 const { fail, q } = C;
 const ms = (t) => (t ? new Date(t).getTime() : null);
-const sessionCookie = (t, age = 2592000) => `sid=${t}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`;
+// "__Host-" means only safe.gm itself can set this cookie; customer names (*.safe.gm) can't plant or overwrite it.
+const sessionCookie = (t, age = 2592000) => `__Host-sid=${t}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`;
 
 export default async function handler(req, context = {}) {
   try {
@@ -48,6 +49,8 @@ async function route(req, context) {
   }
 
   if (m === "POST" && (p[0] === "register" || p[0] === "login") && p.length === 1) return auth(p[0], body, ip);
+  if (m === "POST" && p[0] === "forgot" && p.length === 1) return forgot(body, ip, c);
+  if (m === "POST" && p[0] === "reset" && p.length === 1) return reset(body, ip);
 
   if (m === "POST" && p[0] === "report" && p.length === 1) {
     const name = String(body.name || "").trim().toLowerCase().replace(new RegExp(`\\.${c.base.replace(/\./g, "\\.")}$`), "");
@@ -73,6 +76,14 @@ async function route(req, context) {
     return json({ ok: true }, 200, { "Set-Cookie": sessionCookie("", 0) });
   }
 
+  if (m === "DELETE" && p[0] === "me" && p.length === 1) {
+    if (String(body.confirm || "").trim().toLowerCase() !== user.email) fail("Type your email address to confirm.");
+    const mine = await q("select name from sites where user_id=$1", [user.id]);
+    for (const { name } of mine) await C.syncSite(name, { off: true });
+    await q("delete from users where id=$1", [user.id]); // names, records and sessions go with it
+    return json({ ok: true }, 200, { "Set-Cookie": sessionCookie("", 0) });
+  }
+
   if (m === "GET" && p[0] === "me")
     return json({ email: user.email, base: c.base, max: c.maxSites, isAdmin, dns: c.dns, currency: c.currency,
       priceDefault: c.priceDefault, priceShort: c.priceShort, shortMax: c.shortMax, payInfo: c.payInfo });
@@ -87,14 +98,10 @@ async function route(req, context) {
 
 // ---------- auth ----------
 async function auth(kind, body, ip) {
-  const email = String(body.email || "").trim().toLowerCase();
+  const email = cleanEmail(body.email);
   const key = String(body.key || "");
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail("Enter a valid email address.");
   if (!/^[0-9a-f]{64}$/.test(key)) fail("Bad request.");
-
-  const [{ n }] = await q("select count(*)::int as n from auth_attempts where ip=$1 and at > now() - interval '15 minutes'", [ip]);
-  if (n >= 20) fail("Too many tries. Wait 15 minutes and try again.", 429);
-  await q("insert into auth_attempts(ip) values($1)", [ip]);
+  await limit(ip);
   await C.verifyTurnstile(body.ts, ip);
 
   let userId;
@@ -107,17 +114,67 @@ async function auth(kind, body, ip) {
     if (!u || !(await C.checkKey(key, u.pass))) fail("Wrong email or password.", 401);
     userId = u.id;
   }
+  return startSession(userId);
+}
+
+async function startSession(userId) {
   const token = C.newToken();
   await q("insert into sessions(token_hash, user_id, expires_at) values($1,$2, now() + interval '30 days')", [C.sha256(token), userId]);
   return json({ ok: true }, 200, { "Set-Cookie": sessionCookie(token) });
 }
 
+async function limit(ip) {
+  const [{ n }] = await q("select count(*)::int as n from auth_attempts where ip=$1 and at > now() - interval '15 minutes'", [ip]);
+  if (n >= 20) fail("Too many tries. Wait 15 minutes and try again.", 429);
+  await q("insert into auth_attempts(ip) values($1)", [ip]);
+}
+const cleanEmail = (e) => {
+  const email = String(e || "").trim().toLowerCase();
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail("Enter a valid email address.");
+  return email;
+};
+
+// Forgot password: always answers the same way, so nobody can test which emails have accounts.
+async function forgot(body, ip, c) {
+  const email = cleanEmail(body.email);
+  if (!C.emailEnabled()) fail("Password reset by email isn't switched on yet. Contact support.", 503);
+  await limit(ip);
+  await C.verifyTurnstile(body.ts, ip);
+  const [u] = await q("select id from users where email=$1", [email]);
+  if (u) {
+    const token = C.newToken();
+    await q("delete from password_resets where user_id=$1", [u.id]);
+    await q("insert into password_resets(token_hash, user_id, expires_at) values($1,$2, now() + interval '1 hour')", [C.sha256(token), u.id]);
+    await C.sendEmail(email, `Reset your ${c.base} password`, "Reset your password",
+      ["Someone asked to reset the password for this account. If it was you, use the button below. The link works for 1 hour.",
+        "If it wasn't you, ignore this email. Your password stays the same."],
+      { label: "Choose a new password", url: `https://${c.base}/app#reset=${token}` });
+  }
+  return json({ ok: true });
+}
+
+async function reset(body, ip) {
+  const email = cleanEmail(body.email);
+  const token = String(body.token || "");
+  if (!/^[0-9a-f]{64}$/.test(String(body.key || "")) || !/^[A-Za-z0-9_-]{20,}$/.test(token)) fail("Bad request.");
+  await limit(ip);
+  const [r] = await q(`select r.user_id, u.email from password_resets r join users u on u.id=r.user_id
+    where r.token_hash=$1 and r.expires_at > now()`, [C.sha256(token)]);
+  if (!r || r.email !== email) fail("This link has expired or doesn't match that email. Ask for a new one.", 400);
+  await q("update users set pass=$1 where id=$2", [await C.hashKey(body.key), r.user_id]);
+  await q("delete from password_resets where user_id=$1", [r.user_id]);
+  await q("delete from sessions where user_id=$1", [r.user_id]); // log out every other device
+  return startSession(r.user_id);
+}
+
 async function currentUser(req) {
-  const m = (req.headers.get("cookie") || "").match(/(?:^|;\s*)sid=([A-Za-z0-9_-]{20,})/);
-  if (!m) return null;
-  const h = C.sha256(m[1]);
-  const [u] = await q("select u.id, u.email from sessions s join users u on u.id=s.user_id where s.token_hash=$1 and s.expires_at > now()", [h]);
-  return u ? { ...u, tokenHash: h } : null;
+  const tokens = [...(req.headers.get("cookie") || "").matchAll(/(?:^|;\s*)__Host-sid=([A-Za-z0-9_-]{20,})/g)].map((m) => m[1]).slice(0, 3);
+  for (const t of tokens) {
+    const h = C.sha256(t);
+    const [u] = await q("select u.id, u.email from sessions s join users u on u.id=s.user_id where s.token_hash=$1 and s.expires_at > now()", [h]);
+    if (u) return { ...u, tokenHash: h };
+  }
+  return null;
 }
 
 // ---------- sites + DNS records ----------
@@ -231,6 +288,7 @@ async function admin(m, p, b) {
       await q(`update sites set expires_at = greatest(now(), coalesce(expires_at, now())) + make_interval(years => $2::int), updated_at=now()
         where name=$1`, [name, years]);
       await C.syncSite(name);
+      await C.emailLive(name);
       return json({ ok: true });
     }
     if (m === "POST" && p[3] === "status") {

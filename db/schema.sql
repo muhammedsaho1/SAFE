@@ -55,3 +55,11 @@ create table if not exists auth_attempts (
   at  timestamptz not null default now()
 );
 create index if not exists auth_attempts_ip on auth_attempts(ip, at);
+
+-- added: password reset links (1 hour) and renewal reminders
+create table if not exists password_resets (
+  token_hash  text primary key,
+  user_id     int not null references users(id) on delete cascade,
+  expires_at  timestamptz not null
+);
+alter table sites add column if not exists reminded_at timestamptz;

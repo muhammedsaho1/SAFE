@@ -49,6 +49,8 @@ git push -u origin main
 | `CF_ZONE_ID` | Cloudflare zone ID |
 | `TURNSTILE_SITEKEY` | Turnstile site key |
 | `TURNSTILE_SECRET` | Turnstile secret key |
+| `RESEND_API_KEY` | from Resend (step 4b). Turns on password reset, payment confirmations and renewal reminders |
+| `EMAIL_FROM` | optional, default `safe.gm <hello@safe.gm>` (must be on your verified Resend domain) |
 | `PAY_INFO` | how customers pay, e.g. `Send the amount by Wave to 300 0000, then WhatsApp us the payment note.` |
 | `CURRENCY` | optional, default `USD` (use `GMD` for dalasi) |
 | `PRICE_DEFAULT` | optional, default `10` |
@@ -57,6 +59,11 @@ git push -u origin main
 | `MAX_SITES` | optional, default `5` names per account |
 
 3. Deploy. Then Domain management → add `safe.gm`. Netlify gets the HTTPS certificate on its own.
+
+### 4b. Email (Resend + Cloudflare Email Routing)
+1. Sign up at https://resend.com → Domains → Add `safe.gm`. Add the DNS records it shows in Cloudflare (all **DNS only**). The names it uses (`send`, `resend._domainkey`) are already reserved so no customer can take them.
+2. API Keys → create one with "Sending access" → put it in Netlify as `RESEND_API_KEY` and redeploy.
+3. To receive mail at `hello@safe.gm` (used in Terms, Privacy and security.txt): Cloudflare → safe.gm → Email → Email Routing → forward `hello@` to your own inbox.
 
 ### 5. Worker
 ```bash
@@ -73,6 +80,20 @@ For `DATABASE_URL`, paste the **edge** connection string.
 - Sign up with your `ADMIN_EMAILS` address, reserve a name, open **Admin** at the bottom of the dashboard, press **Paid +1 year**.
 - Open `https://yourname.safe.gm`. Changes show within a minute (the Worker caches for 60 seconds).
 
+### 7. Backups (do this before taking money)
+Neon → your project → Settings → set the history/restore window as long as your plan allows. Restores let you roll the database back to any moment inside that window. Also download a copy now and then:
+```bash
+pg_dump "YOUR_MAIN_CONNECTION_STRING" > safe-backup.sql
+```
+
+### 8. Public Suffix List (later)
+Read `PSL-SUBMISSION.md`. Submit once safe.gm has steady real usage.
+
+## What customers get by email
+- Password reset link (1 hour, single use, logs out other devices)
+- "Your name is live" when you mark a payment
+- Renewal reminder 7 days before expiry
+
 ## How money works
 Customers reserve a name (held 72 hours), pay you using `PAY_INFO`, and you press **Paid +1 year** in Admin. No card processor is needed.
 
@@ -81,7 +102,9 @@ Customers reserve a name (held 72 hours), pay you using `PAY_INFO`, and you pres
 - Unpaid reservations are released after 72 hours. Expired names go offline, then are freed after 30 days.
 - Suspended names show a "suspended" page and lose their DNS records until restored.
 - Redirect and proxy targets must be `https://` web addresses, never IPs or other safe.gm names.
-- Passwords are stretched in the browser (PBKDF2) and again on the server (scrypt). Login is rate-limited.
+- Passwords are stretched in the browser (PBKDF2) and again on the server (scrypt). Login and reset are rate-limited.
+- The login cookie is `__Host-sid`: customer names on *.safe.gm can't plant or read it.
+- Customers can delete their account (and every name and DNS record) from the dashboard.
 
 ## Tests
 ```bash

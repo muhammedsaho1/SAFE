@@ -43,7 +43,7 @@ export const NAME_RE = /^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/;
 const RESERVED = new Set(("www api app admin administrator mail email smtp imap pop ftp ns ns1 ns2 ns3 dns cdn static assets img images media " +
   "status help support blog docs dashboard login logout signup register account accounts billing pay payment payments secure security " +
   "root test dev staging beta safe gm abuse postmaster hostmaster webmaster webmail autodiscover autoconfig localhost official verify " +
-  "verification news info contact about").split(" "));
+  "verification news info contact about send resend bounce bounces noreply no-reply terms privacy legal").split(" "));
 // Anything that looks like a bank, wallet, telecom, government or big brand: blocked to stop phishing.
 const BLOCK_PARTS = ["bank", "paypal", "google", "facebook", "whatsapp", "instagram", "microsoft", "appleid", "apple-id", "icloud",
   "binance", "coinbase", "afrimoney", "qmoney", "wavemoney", "wave-money", "gtbank", "ecobank", "trustbank", "accessbank", "zenith",
@@ -82,6 +82,50 @@ export async function verifyTurnstile(token, ip) {
   });
   const d = await r.json().catch(() => ({}));
   if (!d.success) fail("The check didn't pass. Try again.");
+}
+
+// ---------- email (Resend) ----------
+export const emailEnabled = () => !!env("RESEND_API_KEY");
+const escH = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// One clean, branded layout for every email. lines = paragraphs, button = { label, url }.
+export function emailHtml(title, lines, button) {
+  const base = cfg().base;
+  return `<!doctype html><html><body style="margin:0;background:#F4F6FB;font-family:Helvetica,Arial,sans-serif;color:#0B1B3A">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4F6FB;padding:32px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #DCE2EE">
+<tr><td style="height:6px;background:linear-gradient(90deg,#1236C8,#5B6CFF,#8B5CF6);background-color:#1236C8"></td></tr>
+<tr><td style="padding:28px 28px 8px;font-size:15px;font-weight:700;color:#1236C8">${escH(base)}</td></tr>
+<tr><td style="padding:0 28px;font-size:26px;line-height:1.2;font-weight:800">${escH(title)}</td></tr>
+${lines.map((l) => `<tr><td style="padding:14px 28px 0;font-size:16px;line-height:1.55;color:#4A5873">${escH(l)}</td></tr>`).join("")}
+${button ? `<tr><td style="padding:24px 28px 4px"><a href="${escH(button.url)}" style="display:inline-block;background:#D6182E;color:#ffffff;text-decoration:none;font-weight:700;padding:13px 24px;border-radius:999px">${escH(button.label)}</a></td></tr>` : ""}
+<tr><td style="padding:26px 28px 28px;font-size:13px;color:#8A96B2">You're getting this because you have an account at ${escH(base)}.</td></tr>
+</table></td></tr></table></body></html>`;
+}
+
+export async function sendEmail(to, subject, title, lines, button) {
+  if (!emailEnabled()) return false;
+  const c = cfg();
+  const text = [title, "", ...lines, ...(button ? ["", `${button.label}: ${button.url}`] : [])].join("\n");
+  try {
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env("RESEND_API_KEY")}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: env("EMAIL_FROM") || `${c.base} <hello@${c.base}>`, to: [to], subject, text, html: emailHtml(title, lines, button) }),
+    });
+    if (!r.ok) { console.error("email failed", r.status, await r.text().catch(() => "")); return false; }
+    return true;
+  } catch (e) { console.error("email failed", e.message); return false; }
+}
+const day = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+
+export async function emailLive(name) {
+  const c = cfg();
+  const [s] = await q("select s.expires_at, u.email from sites s join users u on u.id=s.user_id where s.name=$1", [name]);
+  if (!s) return;
+  await sendEmail(s.email, `${name}.${c.base} is live`, `${name}.${c.base} is live`,
+    [`Thanks for your payment. Your name is active until ${day(s.expires_at)}.`, "You can change where it points any time from your dashboard."],
+    { label: `Open ${name}.${c.base}`, url: `https://${name}.${c.base}` });
 }
 
 // ---------- targets (redirect / proxy) ----------
@@ -215,6 +259,22 @@ export async function cleanup() {
     try { await syncSite(name, { off: true }); await q("delete from sites where name=$1", [name]); log.deleted++; }
     catch (e) { console.error("release", name, e.message); }
   }
+  // renewal reminders, 7 days before expiry (once per term)
+  log.reminded = 0;
+  if (emailEnabled()) {
+    const c = cfg();
+    const due = await q(`select s.name, s.expires_at, u.email from sites s join users u on u.id=s.user_id
+      where s.status='active' and s.expires_at > now() and s.expires_at < now() + interval '7 days'
+      and (s.reminded_at is null or s.reminded_at < s.expires_at - interval '8 days') limit 200`);
+    for (const s of due) {
+      const ok = await sendEmail(s.email, `Renew ${s.name}.${c.base} before ${day(s.expires_at)}`, `Time to renew ${s.name}.${c.base}`,
+        [`Your name expires on ${day(s.expires_at)}. Renew for ${c.currency} ${priceOf(s.name, c)} to keep it for another year.`,
+          c.payInfo || "Your dashboard shows how to pay.", "If you don't renew, the page stops on that day and the name is released 30 days later."],
+        { label: "Open my dashboard", url: `https://${c.base}/app` });
+      if (ok) { await q("update sites set reminded_at=now() where name=$1", [s.name]); log.reminded++; }
+    }
+  }
+  await q("delete from password_resets where expires_at < now()");
   await q("delete from sessions where expires_at < now()");
   await q("delete from auth_attempts where at < now() - interval '1 day'");
   return log;

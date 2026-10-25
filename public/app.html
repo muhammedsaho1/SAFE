@@ -75,7 +75,7 @@ select{font:inherit;color:var(--ink);background:var(--surface);border:1.5px soli
 .foot a{color:var(--ink-2)}
 
 .auth{display:grid;grid-template-columns:1fr 1fr;min-height:calc(100vh - 6px)}
-.auth .brand{background:radial-gradient(700px 400px at 100% 0,rgba(255,255,255,.14),transparent 60%),radial-gradient(600px 400px at 0 100%,rgba(23,128,60,.45),transparent 60%),linear-gradient(160deg,#1236C8,#0C2796);color:#fff;padding:calc(34px + env(safe-area-inset-top,0px)) 40px 40px;display:flex;flex-direction:column;justify-content:space-between;gap:30px}
+.auth .brand{background:radial-gradient(700px 400px at 100% 0,rgba(255,255,255,.14),transparent 60%),radial-gradient(600px 400px at 0 100%,rgba(124,58,237,.42),transparent 60%),linear-gradient(160deg,#1236C8,#0C2796);color:#fff;padding:calc(34px + env(safe-area-inset-top,0px)) 40px 40px;display:flex;flex-direction:column;justify-content:space-between;gap:30px}
 .auth .brand .logo{color:#fff}
 .auth .brand h1{font-size:clamp(38px,6vw,64px);font-weight:800;max-width:8em;letter-spacing:-.035em}
 .auth .brand p{margin-top:14px;font-size:18px;opacity:.92;max-width:22em}
@@ -107,7 +107,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 let BASE="",TS="",ME={};
 const DEMO=location.hash.startsWith("#demo"); // design preview with sample data, no server needed
 const NAME_RE=/^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/;
-const LOGO='<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1236C8"/><rect x="12" y="14" width="40" height="11" rx="2" fill="#D6182E"/><rect x="12" y="26.5" width="40" height="11" fill="#fff"/><rect x="12" y="29" width="40" height="6" fill="#1236C8"/><rect x="12" y="39" width="40" height="11" rx="2" fill="#17803C"/></svg>';
+const LOGO='<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="sgm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3B5BFF"/><stop offset="1" stop-color="#0C2796"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#sgm)"/><path d="M23 29v-5a9 9 0 0 1 18 0v5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><rect x="16" y="28" width="32" height="23" rx="7" fill="#fff"/><circle cx="32" cy="38.5" r="3.6" fill="#1236C8"/><rect x="30.4" y="39" width="3.2" height="6.5" rx="1.6" fill="#1236C8"/></svg>';
 const LOCK='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const fmt=t=>new Date(t).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
 const MODES=[["page","Simple page"],["redirect","Send visitors on"],["proxy","Show my site here"]];
@@ -132,6 +132,7 @@ async function init(){
     document.title=BASE+" dashboard";
   }
   if(location.hash.startsWith("#report"))return renderReport();
+  if(location.hash.startsWith("#reset="))return renderReset();
   try{ME=await api("/me");await renderDash()}catch{renderAuth()}
 }
 
@@ -151,10 +152,12 @@ function renderAuth(){
     <div class="field"><label class="l" for="pw">Password</label>
       <div class="pwrap"><input id="pw" type="password" autocomplete="current-password"><button type="button" class="eye" data-act="eye" aria-pressed="false" aria-label="Show password">Show</button></div>
       <p class="help err" id="pw-err" role="alert"></p>
-      <p class="help">At least 10 characters. Your password is scrambled on your device and never sent as typed.</p></div>
+      <p class="help">At least 10 characters. Your password is scrambled on your device and never sent as typed.</p>
+      <p class="help"><a href="#forgot" data-act="forgot">Forgot your password?</a></p></div>
     <div id="auth-ts" class="field"></div>
     <div class="actions"><button class="btn" data-act="login">Log in</button><button class="btn ghost" data-act="register">Create account</button></div>
     <p id="msg" class="help err" role="alert"></p>
+    <p class="help" style="margin-top:18px">By creating an account you agree to the <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.</p>
   </div></section></div>`;
   mountTurnstile("#auth-ts");
   ["#em","#pw"].forEach(s=>$(s).addEventListener("keydown",e=>{if(e.key==="Enter")auth("login")}));
@@ -229,7 +232,7 @@ async function renderDash(){
 
   <div id="list">${sites.map(card).join("")||`<div class="empty"><b>No names yet</b>Type a name above to reserve your first one.</div>`}</div>
   <div id="admin"></div>
-  <div class="foot"><span>Need help or want to report a page?</span><a href="#report" data-act="report">Report abuse</a></div>
+  <div class="foot"><span>Need help or want to report a page?</span><span><a href="#report" data-act="report">Report abuse</a> &nbsp;&middot;&nbsp; <a href="/terms">Terms</a> &nbsp;&middot;&nbsp; <a href="/privacy">Privacy</a> &nbsp;&middot;&nbsp; <a href="#" data-act="del-account" style="color:var(--flag)">Delete account</a></span></div>
   </div>`;
   const nn=$("#nn");let t;
   nn.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(()=>checkName(nn.value),400)});
@@ -304,6 +307,45 @@ async function loadDns(name){
   </div><p id="d_${esc(name)}-msg" class="help err" role="alert"></p>`;
 }
 
+// ---------- forgot / reset password ----------
+function authShell(title,sub,inner){
+  return `<div class="auth"><section class="brand"><a class="logo" href="/">${LOGO}<span>${esc(BASE)}</span></a>
+    <div><h1>${title}</h1><p>${sub}</p></div><span style="opacity:.8;font-size:14px">Your password never leaves your device.</span></section>
+    <section class="formside"><div class="card">${inner}</div></section></div>`;
+}
+function renderForgot(){
+  $("#app").innerHTML=authShell("Locked out?","We'll email you a link to choose a new password. It works for 1 hour.",`
+    <h2>Reset password</h2>
+    <div class="field"><label class="l" for="fe">Email</label><input id="fe" type="email" autocomplete="email" inputmode="email" autocapitalize="none"></div>
+    <div id="f-ts" class="field"></div>
+    <div class="actions"><button class="btn" data-act="send-forgot">Email me a link</button><button class="btn ghost" data-act="back-login">Back to log in</button></div>
+    <p id="fmsg" class="help err" role="alert"></p>`);
+  mountTurnstile("#f-ts");$("#fe").focus();
+}
+function renderReset(){
+  $("#app").innerHTML=authShell("New password.","Choose a new password. Every other device is logged out when you save it.",`
+    <h2>Choose a new password</h2>
+    <div class="field"><label class="l" for="em">Email</label><input id="em" type="email" autocomplete="email" inputmode="email" autocapitalize="none"><p class="help err" id="em-err" role="alert"></p></div>
+    <div class="field"><label class="l" for="pw">New password</label>
+      <div class="pwrap"><input id="pw" type="password" autocomplete="new-password"><button type="button" class="eye" data-act="eye" aria-pressed="false" aria-label="Show password">Show</button></div>
+      <p class="help err" id="pw-err" role="alert"></p><p class="help">At least 10 characters.</p></div>
+    <div class="actions"><button class="btn" data-act="do-reset">Save new password</button></div>
+    <p id="msg" class="help err" role="alert"></p>`);
+  $("#em").focus();
+}
+async function doReset(){
+  const email=$("#em").value.trim(),pw=$("#pw").value,msg=$("#msg");
+  const okE=fieldError("em",/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)?"":"Enter the email for your account.");
+  const okP=fieldError("pw",pw.length>=10?"":"Use at least 10 characters.");
+  if(!okE||!okP)return;
+  msg.className="help muted";msg.textContent="Saving…";
+  try{
+    const token=location.hash.slice(7);
+    await api("/reset","POST",{email,token,key:await deriveKey(email,pw)});
+    history.replaceState(null,"",location.pathname);toast("Password changed");init();
+  }catch(e){msg.className="help err";msg.textContent=e.message}
+}
+
 // ---------- abuse report ----------
 function renderReport(){
   const pre=decodeURIComponent(location.hash.split("=")[1]||"");
@@ -336,6 +378,21 @@ async function act(a,b){
       const i=$("#pw"),show=i.type==="password";
       i.type=show?"text":"password";b.textContent=show?"Hide":"Show";
       b.setAttribute("aria-pressed",show);b.setAttribute("aria-label",show?"Hide password":"Show password");return;
+    }
+    if(a==="forgot"){return renderForgot()}
+    if(a==="back-login"){history.replaceState(null,"",location.pathname);return renderAuth()}
+    if(a==="do-reset")return doReset();
+    if(a==="send-forgot"){
+      const email=$("#fe").value.trim(),m=$("#fmsg");
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){m.textContent="Enter your email address.";return}
+      try{await api("/forgot","POST",{email,ts:tsToken()});m.className="help muted";m.textContent="If that email has an account, a link is on its way. Check your inbox and spam folder."}
+      catch(e){m.className="help err";m.textContent=e.message;window.turnstile&&turnstile.reset()}
+      return;
+    }
+    if(a==="del-account"){
+      const typed=prompt("This deletes your account, all your names and their DNS records. It can't be undone.\n\nType your email address to confirm:");
+      if(typed===null)return;
+      await api("/me","DELETE",{confirm:typed});ME={};toast("Account deleted");return init();
     }
     if(a==="logout"){await api("/logout","POST",{});ME={};return init()}
     if(a==="report"){location.hash="#report";return renderReport()}

@@ -6,13 +6,15 @@ import { PGlite } from "@electric-sql/pglite";
 
 const db = new PGlite();
 globalThis.__SAFE_Q__ = async (t, p) => (await db.query(t, p)).rows;
-globalThis.__SAFE_ENV__ = { BASE_DOMAIN: "safe.gm", ADMIN_EMAILS: "boss@safe.gm", CF_API_TOKEN: "t", CF_ZONE_ID: "zone", PAY_INFO: "Pay by mobile money." };
+globalThis.__SAFE_ENV__ = { BASE_DOMAIN: "safe.gm", ADMIN_EMAILS: "boss@safe.gm", CF_API_TOKEN: "t", CF_ZONE_ID: "zone", PAY_INFO: "Pay by mobile money.", RESEND_API_KEY: "re_test" };
+const sent = [];
 
 // fake Cloudflare DNS
 const cfRecords = new Map(); let cfNext = 1; let cfFailNext = false;
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, init = {}) => {
   const u = String(url);
+  if (u.startsWith("https://api.resend.com/")) { sent.push(JSON.parse(init.body)); return Response.json({ id: "em_" + sent.length }); }
   if (!u.startsWith("https://api.cloudflare.com/")) return realFetch(url, init);
   const id = u.split("/dns_records/")[1];
   if (init.method === "POST") {
@@ -57,7 +59,7 @@ test("config and availability", async () => {
 
 test("register, login, wrong password, me", async () => {
   const r = await call("POST", "/register", { email: "Alice@Example.com", key: KEY });
-  assert.equal(r.status, 200); alice = r.cookie; assert.match(alice, /^sid=/);
+  assert.equal(r.status, 200); alice = r.cookie; assert.match(alice, /^__Host-sid=/);
   assert.equal((await call("POST", "/register", { email: "alice@example.com", key: KEY })).status, 409);
   assert.equal((await call("POST", "/login", { email: "alice@example.com", key: KEY2 })).status, 401);
   const l = await call("POST", "/login", { email: "alice@example.com", key: KEY });
@@ -181,4 +183,62 @@ test("edge-role.sql grants read-only access to the right columns", async () => {
   await db.exec(readFileSync(new URL("../db/edge-role.sql", import.meta.url), "utf8"));
   const r = await db.query("select column_name from information_schema.column_privileges where grantee='safe_edge' order by 1");
   assert.deepEqual(r.rows.map((x) => x.column_name), ["content", "expires_at", "mode", "name", "status", "target", "title"]);
+});
+
+test("admin marking paid emails the owner", async () => {
+  const e = sent.find((m) => m.subject === "alice.safe.gm is live");
+  assert.ok(e); assert.deepEqual(e.to, ["alice@example.com"]); assert.match(e.html, /alice\.safe\.gm/);
+});
+
+let carol;
+test("forgot and reset password", async () => {
+  sent.length = 0;
+  assert.equal((await call("POST", "/forgot", { email: "nobody@x.com" })).status, 200);
+  assert.equal(sent.length, 0); // same answer, no email: can't probe which accounts exist
+  carol = (await call("POST", "/register", { email: "carol@x.com", key: KEY })).cookie;
+  assert.equal((await call("POST", "/forgot", { email: "Carol@x.com" })).status, 200);
+  assert.equal(sent.length, 1);
+  const token = sent[0].text.match(/#reset=(\S+)/)[1];
+  assert.equal((await call("POST", "/reset", { email: "boss@safe.gm", token, key: KEY2 })).status, 400);
+  const r = await call("POST", "/reset", { email: "carol@x.com", token, key: KEY2 });
+  assert.equal(r.status, 200); assert.match(r.cookie, /^__Host-sid=/);
+  assert.equal((await call("GET", "/me", undefined, carol)).status, 401); // old devices logged out
+  carol = r.cookie;
+  assert.equal((await call("POST", "/login", { email: "carol@x.com", key: KEY })).status, 401);
+  assert.equal((await call("POST", "/login", { email: "carol@x.com", key: KEY2 })).status, 200);
+  assert.equal((await call("POST", "/reset", { email: "carol@x.com", token, key: KEY })).status, 400); // single use
+});
+
+test("a cookie planted by a customer name is ignored", async () => {
+  const value = carol.split("=")[1];
+  assert.equal((await call("GET", "/me", undefined, "sid=" + value)).status, 401);
+  assert.equal((await call("GET", "/me", undefined, "sid=junk; __Host-sid=" + value)).status, 200);
+});
+
+test("renewal reminder is sent once per term", async () => {
+  await call("POST", "/sites", { name: "carol-shop" }, carol);
+  await call("POST", "/admin/sites/carol-shop/paid", { years: 1 }, boss);
+  await db.query("update sites set expires_at = now() + interval '3 days' where name='carol-shop'");
+  sent.length = 0;
+  assert.equal((await core.cleanup()).reminded, 1);
+  assert.match(sent[0].subject, /^Renew carol-shop\.safe\.gm/);
+  assert.equal((await core.cleanup()).reminded, 0);
+  // after renewal, the next term gets its own reminder
+  await call("POST", "/admin/sites/carol-shop/paid", { years: 1 }, boss);
+  await db.query("update sites set expires_at = now() + interval '2 days', reminded_at = now() - interval '1 year' where name='carol-shop'"); // a year later
+  assert.equal((await core.cleanup()).reminded, 1);
+});
+
+test("delete account removes everything", async () => {
+  await call("POST", "/sites/carol-shop/records", { type: "TXT", host: "@", value: "verify=1" }, carol);
+  assert.ok(cfRecords.size > 0);
+  assert.equal((await call("DELETE", "/me", { confirm: "wrong@x.com" }, carol)).status, 400);
+  assert.equal((await call("DELETE", "/me", { confirm: "carol@x.com" }, carol)).status, 200);
+  assert.equal(cfRecords.size, 0);
+  assert.equal((await call("POST", "/login", { email: "carol@x.com", key: KEY2 })).status, 401);
+  assert.equal((await call("GET", "/available/carol-shop")).d.available, true);
+});
+
+test("names used by the email provider are reserved", async () => {
+  for (const n of ["send", "resend", "bounce", "terms"]) assert.equal((await call("GET", "/available/" + n)).d.available, false);
 });
