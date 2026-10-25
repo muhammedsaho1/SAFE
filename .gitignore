@@ -1,0 +1,5 @@
+node_modules/
+.netlify/
+edge/node_modules/
+edge/.wrangler/
+.env
