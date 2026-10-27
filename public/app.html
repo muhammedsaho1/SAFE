@@ -4,7 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Dashboard</title>
-<meta name="theme-color" content="#1236C8">
+<meta name="theme-color" content="#F4F6FB" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A1126" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/base.css">
@@ -94,6 +97,106 @@ select{font:inherit;color:var(--ink);background:var(--surface);border:1.5px soli
 .eye:hover{background:var(--river-soft)}
 input[aria-invalid="true"]{border-color:var(--flag)}
 .field .help.err:empty{display:none}
+
+/* ===== iOS-style polish layer: soft, rounded, springy ===== */
+:root{
+  --spring:cubic-bezier(.32,.72,0,1);
+  --ease-out:cubic-bezier(.22,1,.36,1);
+  --shadow-1:0 1px 2px rgba(11,27,58,.04),0 6px 20px -8px rgba(11,27,58,.12);
+  --shadow-2:0 2px 4px rgba(11,27,58,.05),0 18px 40px -16px rgba(11,27,58,.22);
+  --glass:rgba(244,246,251,.72);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--glass:rgba(10,17,38,.72);--shadow-1:0 1px 2px rgba(0,0,0,.3),0 6px 20px -8px rgba(0,0,0,.5);--shadow-2:0 2px 4px rgba(0,0,0,.3),0 18px 40px -16px rgba(0,0,0,.6)}}
+:root[data-theme="dark"]{--glass:rgba(10,17,38,.72);--shadow-1:0 1px 2px rgba(0,0,0,.3),0 6px 20px -8px rgba(0,0,0,.5);--shadow-2:0 2px 4px rgba(0,0,0,.3),0 18px 40px -16px rgba(0,0,0,.6)}
+
+html{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+body{-webkit-overflow-scrolling:touch;text-rendering:optimizeLegibility}
+button,.btn,summary{-webkit-user-select:none;user-select:none;touch-action:manipulation}
+
+/* page fades and lifts in, like a view pushing on */
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.shell>*{animation:rise .5s var(--ease-out) both}
+.shell>*:nth-child(2){animation-delay:.03s}.shell>*:nth-child(3){animation-delay:.06s}
+.shell>*:nth-child(4){animation-delay:.09s}.shell>*:nth-child(5){animation-delay:.12s}
+.shell>*:nth-child(6){animation-delay:.15s}.shell>*:nth-child(n+7){animation-delay:.18s}
+.auth .card{animation:rise .5s var(--ease-out) both}
+
+/* frosted, sticky top bar */
+.top{position:sticky;top:0;z-index:20;margin:0 -16px;padding-left:16px;padding-right:16px;
+  background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);
+  border-bottom:.5px solid color-mix(in srgb,var(--line) 70%,transparent)}
+h1.page{font-size:clamp(34px,9vw,44px);margin-top:22px;letter-spacing:-.04em}
+.summary{font-size:16px;margin-top:6px}
+
+/* buttons: full pill, springy press */
+.btn{transition:transform .35s var(--spring),background .2s,box-shadow .2s,opacity .2s;font-weight:600;letter-spacing:-.005em}
+.btn:active{transform:scale(.96);transition-duration:.1s}
+.btn:not(.ghost):not(.danger):not(.light){box-shadow:0 1px 1px rgba(0,0,0,.08),0 6px 14px -6px color-mix(in srgb,var(--river) 70%,transparent)}
+.btn.ghost{box-shadow:none;background:var(--river-soft);color:var(--river)}
+.btn.ghost:hover{background:var(--river-soft);filter:brightness(.97)}
+.btn.danger{box-shadow:none;background:var(--flag-soft)}
+.btn.red{box-shadow:0 1px 1px rgba(0,0,0,.1),0 8px 18px -8px rgba(214,24,46,.7)}
+
+/* fields: filled iOS look, soft focus ring */
+input,textarea,select{border:0;background:color-mix(in srgb,var(--ink) 5.5%,var(--surface));border-radius:12px;padding:13px 14px;font-size:16px;
+  transition:box-shadow .25s var(--ease-out),background .2s}
+input:focus,textarea:focus,select:focus{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--river) 35%,transparent);background:var(--surface)}
+input[aria-invalid="true"]{box-shadow:0 0 0 2px var(--flag)}
+.addr input,.addr input:focus{background:transparent;box-shadow:none}
+.addr{box-shadow:var(--shadow-2)}
+
+/* cards: bigger continuous corners, no hard border, layered shadow */
+.stat{border:0;border-radius:20px;box-shadow:var(--shadow-1);transition:transform .35s var(--spring)}
+.stat:active{transform:scale(.97)}
+.stat b{font-size:32px}
+.claim{border-radius:28px;box-shadow:0 20px 40px -18px rgba(12,39,150,.55)}
+.site{border:0;border-radius:26px;padding:22px;box-shadow:var(--shadow-1);transition:box-shadow .35s var(--ease-out),transform .35s var(--spring)}
+.site:focus-within{box-shadow:var(--shadow-2)}
+.empty{border-radius:26px;border-width:1.5px}
+.callout{border-radius:16px;padding:14px 16px}
+.pill{padding:5px 12px;font-size:12.5px;letter-spacing:.01em}
+
+/* segmented control: grey track, raised white thumb */
+.seg{background:color-mix(in srgb,var(--ink) 8%,transparent);border-radius:12px;padding:3px;gap:2px}
+.seg button{border-radius:10px;padding:9px 10px;font-size:13.5px;color:var(--ink-2);
+  transition:background .3s var(--spring),color .2s,box-shadow .3s var(--spring),transform .2s var(--spring)}
+.seg button:active{transform:scale(.97)}
+.seg button[aria-checked="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 1px rgba(0,0,0,.06),0 3px 8px rgba(0,0,0,.12)}
+
+/* keep the 3 options on one row, iOS style */
+.seg{flex-wrap:nowrap}
+.seg button{flex:1 1 0;white-space:nowrap;padding:10px 4px;font-size:clamp(12px,3.4vw,14px);min-width:0}
+
+/* collapsible sections animate their chevron */
+.dns>summary{padding:4px 0;min-height:44px}
+.dns>summary::after{transition:transform .35s var(--spring)}
+.dns[open]>div{animation:rise .35s var(--ease-out) both}
+.admin>summary{min-height:44px}
+
+/* DNS rows and admin rows read like iOS list cells */
+.rec{padding:12px 0}
+.rec .t{border-radius:8px}
+
+/* toast drops from the top like a notification banner */
+#toast{top:calc(10px + env(safe-area-inset-top,0px));bottom:auto;transform:translate(-50%,-24px) scale(.96);
+  background:var(--glass);color:var(--ink);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);
+  box-shadow:var(--shadow-2),inset 0 0 0 .5px var(--line);border-radius:22px;padding:13px 20px;
+  transition:opacity .3s var(--ease-out),transform .5s var(--spring)}
+#toast.show{transform:translate(-50%,0) scale(1)}
+
+/* sign-in: card feels like a sheet on small screens */
+@media (max-width:820px){
+  .auth .formside{align-items:flex-start;margin-top:-22px;position:relative;z-index:1;background:var(--paper);border-radius:28px 28px 0 0;padding-top:28px;
+    box-shadow:0 -10px 30px -14px rgba(5,15,70,.35)}
+}
+/* comfortable thumb targets */
+@media (hover:none){.btn.small{padding:11px 18px}.eye{padding:10px 12px}}
+@media (max-width:520px){
+  .shell{padding-left:14px;padding-right:14px}.top{margin:0 -14px;padding-left:14px;padding-right:14px}
+  .stats{gap:8px}.stat{padding:13px 12px}.stat span{font-size:12px;line-height:1.25;display:block;margin-top:4px}
+  .actions .btn{flex:1 1 auto}
+}
+@media (prefers-reduced-motion:reduce){.shell>*,.auth .card,.dns[open]>div{animation:none!important}}
 </style>
 </head>
 <body>
@@ -110,7 +213,7 @@ const NAME_RE=/^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/;
 const LOGO='<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="sgm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3B5BFF"/><stop offset="1" stop-color="#0C2796"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#sgm)"/><path d="M23 29v-5a9 9 0 0 1 18 0v5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><rect x="16" y="28" width="32" height="23" rx="7" fill="#fff"/><circle cx="32" cy="38.5" r="3.6" fill="#1236C8"/><rect x="30.4" y="39" width="3.2" height="6.5" rx="1.6" fill="#1236C8"/></svg>';
 const LOCK='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const fmt=t=>new Date(t).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
-const MODES=[["page","Simple page"],["redirect","Send visitors on"],["proxy","Show my site here"]];
+const MODES=[["page","Simple page"],["redirect","Send visitors"],["proxy","Show my site"]];
 
 let toastTimer;
 function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),2600)}
