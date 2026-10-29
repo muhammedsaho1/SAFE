@@ -205,10 +205,10 @@ async function reset(body, ip) {
 async function sendLoginCode(ticketHash, userId, email) {
   const code = C.newCode(), c = C.cfg();
   await q("update login_codes set code_hash=$1, tries=0, expires_at=now() + interval '15 minutes' where ticket_hash=$2", [C.sha256(`${userId}:${code}`), ticketHash]);
-  await C.sendEmail(email, `${code} is your ${c.base} login code`, "Your login code",
-    [`Your code is ${code}. Type it on the login page to finish logging in. It works for 15 minutes.`,
+  await C.sendEmail(email, `${code} is your SAFE login code`, "Your login code",
+    ["Type this code on the login page to finish logging in. It works for 15 minutes.",
       "We ask for a code when an account hasn't been used for 3 days, to keep your names safe.",
-      "If you didn't try to log in, change your password. Someone may know it."]);
+      "If you didn't try to log in, change your password. Someone may know it."], null, { code });
 }
 async function loginCode(body, ip) {
   const ticket = String(body.ticket || ""), code = String(body.code || "").replace(/\D/g, "");
@@ -258,11 +258,11 @@ async function sendVerify(userId, email, c) {
   await q("delete from email_tokens where user_id=$1", [userId]);
   await q("insert into email_tokens(token_hash, user_id, code_hash, expires_at) values($1,$2,$3, now() + interval '3 days')",
     [C.sha256(token), userId, C.sha256(`${userId}:${code}`)]);
-  await C.sendEmail(email, `${code} is your ${c.base} code`, "Confirm your email",
-    [`Welcome to ${c.base}. Your confirmation code is ${code}. Type it into your dashboard, or press the button below. Both work for 3 days.`,
+  await C.sendEmail(email, `${code} is your SAFE code`, "Confirm your email",
+    [`Welcome to ${c.base}. Type this code into your dashboard, or press the button below. Both work for 3 days.`,
       "Your names are tied to this email. It's where we send payment confirmations, renewal reminders and password resets.",
       "If you didn't create an account, ignore this email."],
-    { label: "Confirm my email", url: `https://${c.base}/app#verify=${token}` });
+    { label: "Confirm my email", url: `https://${c.base}/app#verify=${token}` }, { code });
 }
 // the 6-digit code from the email, typed into the dashboard while logged in
 async function verifyCode(user, body, ip) {

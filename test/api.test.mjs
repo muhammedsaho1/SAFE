@@ -45,7 +45,7 @@ async function call(method, path, body, cookie = "", ip = "10.0.0." + (++n % 200
 const KEY = "a".repeat(64), KEY2 = "b".repeat(64);
 // press the link in the newest "Confirm your email" message sent to this address
 async function confirm(email) {
-  const m = [...sent].reverse().find((x) => x.to[0] === email && /is your safe\.gm code/.test(x.subject));
+  const m = [...sent].reverse().find((x) => x.to[0] === email && /is your SAFE code/.test(x.subject));
   return call("POST", "/verify", { token: m.text.match(/#verify=(\S+)/)[1] });
 }
 let alice, boss;
@@ -91,7 +91,7 @@ test("new accounts confirm their email before reserving", async () => {
   assert.equal(ok.status, 200);
   assert.equal((await call("GET", "/me", undefined, alice)).d.verified, true);
   // the link works once
-  const m = [...sent].reverse().find((x) => x.to[0] === "alice@example.com" && /is your safe\.gm code/.test(x.subject));
+  const m = [...sent].reverse().find((x) => x.to[0] === "alice@example.com" && /is your SAFE code/.test(x.subject));
   assert.equal((await call("POST", "/verify", { token: m.text.match(/#verify=(\S+)/)[1] })).status, 400);
   assert.equal((await confirm("boss@safe.gm")).status, 200);
 });

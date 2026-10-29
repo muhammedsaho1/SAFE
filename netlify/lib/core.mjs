@@ -90,27 +90,38 @@ export const emailEnabled = () => !!(env("BREVO_API_KEY") || env("RESEND_API_KEY
 const escH = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 // One clean, branded layout for every email. lines = paragraphs, button = { label, url }.
-export function emailHtml(title, lines, button, unsub) {
-  const base = cfg().base;
-  return `<!doctype html><html><body style="margin:0;background:#F4F6FB;font-family:Helvetica,Arial,sans-serif;color:#0B1B3A">
+// opts: { unsub, code }. code is shown big and bold in its own box, easy to read and copy.
+export function emailHtml(title, lines, button, opts = {}) {
+  if (typeof opts === "string") opts = { unsub: opts };
+  const base = cfg().base, brand = env("EMAIL_BRAND") || "SAFE", unsub = opts.unsub;
+  const code = opts.code ? String(opts.code) : "";
+  return `<!doctype html><html><head><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"></head>
+<body style="margin:0;background:#F4F6FB;font-family:Helvetica,Arial,sans-serif;color:#0B1B3A">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4F6FB;padding:32px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #DCE2EE">
 <tr><td style="height:6px;background:linear-gradient(90deg,#1236C8,#5B6CFF,#8B5CF6);background-color:#1236C8"></td></tr>
-<tr><td style="padding:28px 28px 8px;font-size:15px;font-weight:700;color:#1236C8">${escH(base)}</td></tr>
-<tr><td style="padding:0 28px;font-size:26px;line-height:1.2;font-weight:800">${escH(title)}</td></tr>
+<tr><td style="padding:24px 28px 6px"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
+<td style="vertical-align:middle"><img src="https://${escH(base)}/email-logo.png" width="40" height="40" alt="" style="display:block;border:0;border-radius:10px"></td>
+<td style="vertical-align:middle;padding-left:12px;font-size:22px;font-weight:800;letter-spacing:.06em;color:#0B1B3A">${escH(brand)}</td></tr></table></td></tr>
+<tr><td style="padding:14px 28px 0;font-size:26px;line-height:1.2;font-weight:800">${escH(title)}</td></tr>
+${code ? `<tr><td style="padding:22px 28px 6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+<td align="center" style="background:#EEF2FF;border:1px solid #D5DDFF;border-radius:14px;padding:20px 12px">
+<div style="font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#4A5873">Your code</div>
+<div style="margin-top:8px;font-family:'SF Mono',Menlo,Consolas,'Courier New',monospace;font-size:40px;line-height:1;font-weight:800;letter-spacing:.28em;color:#1236C8">${escH(code)}</div>
+</td></tr></table></td></tr>` : ""}
 ${lines.map((l) => `<tr><td style="padding:14px 28px 0;font-size:16px;line-height:1.55;color:#4A5873">${escH(l)}</td></tr>`).join("")}
-${button ? `<tr><td style="padding:24px 28px 4px"><a href="${escH(button.url)}" style="display:inline-block;background:#D6182E;color:#ffffff;text-decoration:none;font-weight:700;padding:13px 24px;border-radius:999px">${escH(button.label)}</a></td></tr>` : ""}
-<tr><td style="padding:26px 28px 28px;font-size:13px;color:#8A96B2">${unsub ? `You're getting this because you subscribed to updates from ${escH(base)}. <a href="${escH(unsub)}" style="color:#8A96B2">Unsubscribe</a>` : `You're getting this because you have an account at ${escH(base)}.`}</td></tr>
+${button ? `<tr><td style="padding:24px 28px 4px"><a href="${escH(button.url)}" style="display:inline-block;background:#1236C8;color:#ffffff;text-decoration:none;font-weight:700;padding:13px 24px;border-radius:999px">${escH(button.label)}</a></td></tr>` : ""}
+<tr><td style="padding:26px 28px 28px;font-size:13px;color:#8A96B2">${unsub ? `You're getting this because you subscribed to updates from ${escH(brand)} (${escH(base)}). <a href="${escH(unsub)}" style="color:#8A96B2">Unsubscribe</a>` : `You're getting this because you have an account at ${escH(base)}.`}</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
 // opts.unsub: an unsubscribe link, shown in the footer and sent as List-Unsubscribe so mail apps show their own button
 const emailBody = (to, subject, title, lines, button, opts = {}) => {
   const c = cfg();
-  const text = [title, "", ...lines, ...(button ? ["", `${button.label}: ${button.url}`] : []), ...(opts.unsub ? ["", `Unsubscribe: ${opts.unsub}`] : [])].join("\n");
+  const text = [title, "", ...(opts.code ? [`Your code: ${opts.code}`, ""] : []), ...lines, ...(button ? ["", `${button.label}: ${button.url}`] : []), ...(opts.unsub ? ["", `Unsubscribe: ${opts.unsub}`] : [])].join("\n");
   return {
-    from: env("EMAIL_FROM") || `${c.base} <no-reply@${c.base}>`, to: [to], subject, text,
-    ...(env("EMAIL_REPLY_TO") ? { reply_to: env("EMAIL_REPLY_TO") } : {}), html: emailHtml(title, lines, button, opts.unsub),
+    from: env("EMAIL_FROM") || `${env("EMAIL_BRAND") || "SAFE"} <no-reply@${c.base}>`, to: [to], subject, text,
+    ...(env("EMAIL_REPLY_TO") ? { reply_to: env("EMAIL_REPLY_TO") } : {}), html: emailHtml(title, lines, button, opts),
     ...(opts.unsub ? { headers: { "List-Unsubscribe": `<${opts.unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } } : {}),
   };
 };
