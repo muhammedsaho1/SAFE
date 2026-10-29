@@ -56,7 +56,6 @@ git push -u origin main
 | `PRICE_DEFAULT` | optional, default `10` |
 | `PRICE_SHORT` | optional, default `50` |
 | `SHORT_MAX` | optional, default `4` (names this short or shorter cost `PRICE_SHORT`) |
-| `MAX_SITES` | optional, default `5` names per account |
 
 3. Deploy. Then Domain management → add `safe.gm`. Netlify gets the HTTPS certificate on its own.
 

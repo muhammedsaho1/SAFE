@@ -455,7 +455,7 @@ async function renderDash(){
   const pre=(location.hash.match(/^#claim=([a-z0-9-]+)/)||[])[1]||"";
   $("#app").innerHTML=`<div class="shell">${TOP()}
   <h1 class="page">Domain List</h1>
-  <p class="summary">${ME.max?`${sites.length} of ${ME.max} names in use.`:`${sites.length} name${sites.length===1?"":"s"}. Admin accounts have no limit.`}</p>
+  <p class="summary">${sites.length} name${sites.length===1?"":"s"} in your account.</p>
   <div class="stats"><div class="stat"><b>${live}</b><span>Live</span></div><div class="stat"><b>${waiting}</b><span>Waiting for payment</span></div><div class="stat"><b>${soon}</b><span>Renew within 30 days</span></div></div>
 
   ${verifyCard()}${offersCard(offers)}
@@ -931,7 +931,7 @@ const demoRoute=(p,m,b)=>{
     if(sub[2]==="accept")demoDb.sites.push({name:o.site,mode:"proxy",title:o.site,content:"",target:"https://fatou-cakes.netlify.app/",status:"active",expires_at:Date.now()+200*DAY,created_at:Date.now()-100*DAY});return{ok:true}}
   if(p==="/verify-code"){if(String(b.code).replace(/\D/g,"")!=="123456")throw new Error("That code isn't right. 4 tries left.");demoDb.verified=true;return{ok:true}}
   if(sub[0]==="sites"&&sub[2]==="transfer"){const s=demoDb.sites.find(x=>x.name===sub[1]);s.transfer=m==="DELETE"?null:b.email.toLowerCase();return{ok:true,emailed:true}}
-  if(p==="/me")return{verified:demoDb.verified,emailOn:true,email:"amina@example.com",base:"safe.gm",max:5,isAdmin:true,dns:true,currency:"USD",priceDefault:10,priceShort:50,shortMax:4,payInfo:"Send the amount by mobile money, then message us the payment note."};
+  if(p==="/me")return{verified:demoDb.verified,emailOn:true,email:"amina@example.com",base:"safe.gm",isAdmin:true,dns:true,currency:"USD",priceDefault:10,priceShort:50,shortMax:4,payInfo:"Send the amount by mobile money, then message us the payment note."};
   if(p==="/sites"&&m==="GET")return demoDb.sites.map(s=>({...s,price:s.name.length<=4?50:10,custom:nsOf(s.name).length>0}));
   if(p==="/sites"&&m==="POST"){demoDb.sites.push({name:b.name,mode:"page",title:b.name,content:b.content,target:null,status:"active",expires_at:null,created_at:Date.now()});return{ok:true}}
   if(sub[0]==="available")return{available:!["amina","shop","kora","alice"].includes(sub[1])};

@@ -86,7 +86,7 @@ async function route(req, context) {
   }
 
   if (m === "GET" && p[0] === "me")
-    return json({ email: user.email, verified: user.verified, emailOn: C.emailEnabled(), base: c.base, max: isAdmin ? null : c.maxSites, isAdmin, dns: c.dns, currency: c.currency,
+    return json({ email: user.email, verified: user.verified, emailOn: C.emailEnabled(), base: c.base, isAdmin, dns: c.dns, currency: c.currency,
       priceDefault: c.priceDefault, priceShort: c.priceShort, shortMax: c.shortMax, payInfo: c.payInfo });
 
   if (m === "POST" && p[0] === "verify-code" && p.length === 1) {
@@ -233,8 +233,6 @@ async function incoming(m, p, user, c) {
     const [t] = await q("select * from transfers where site=$1 and to_email=$2 and expires_at > now()", [name, user.email]);
     if (!t) fail("That offer has expired or was cancelled.", 404);
     if (p[2] === "decline") { await q("delete from transfers where site=$1", [name]); return json({ ok: true }); }
-    const [{ k }] = await q("select count(*)::int as k from sites where user_id=$1", [user.id]);
-    if (!user.isAdmin && k >= c.maxSites) fail(`You can have up to ${c.maxSites} names. Delete one first.`);
     // only the owner changes: DNS, where it points and the expiry date stay exactly the same, so nothing goes offline
     const moved = await q("update sites set user_id=$1, updated_at=now() where name=$2 and user_id=$3 returning name", [user.id, name, t.from_user]);
     await q("delete from transfers where site=$1", [name]);
@@ -292,8 +290,6 @@ async function sites(m, p, b, user, c) {
     const why = C.nameProblem(n);
     if (why) fail(why);
     if (!user.verified) fail("Confirm your email address first. Check your inbox for the link, or press Resend.", 403);
-    const [{ k }] = await q("select count(*)::int as k from sites where user_id=$1", [user.id]);
-    if (!user.isAdmin && k >= c.maxSites) fail(`You can have up to ${c.maxSites} names.`);
     const f = siteFields({ mode: "page", title: b.title || n, content: b.content || "Coming soon." }, c);
     const r = await q(`insert into sites(name, user_id, mode, title, content) values($1,$2,$3,$4,$5)
       on conflict (name) do nothing returning name`, [n, user.id, f.mode, f.title, f.content]);

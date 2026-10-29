@@ -140,15 +140,11 @@ test("reserve, list, edit", async () => {
   assert.equal(s.mode, "redirect"); assert.equal(s.target, "https://alice-shop.netlify.app/");
 });
 
-test("max names per account", async () => {
-  for (const x of ["a1x", "a2x", "a3x", "a4x"]) assert.equal((await call("POST", "/sites", { name: x }, alice)).status, 200);
-  assert.equal((await call("POST", "/sites", { name: "a5x" }, alice)).status, 400);
-  for (const x of ["a1x", "a2x", "a3x", "a4x"]) assert.equal((await call("DELETE", "/sites/" + x, undefined, alice)).status, 200);
-  // admins have no limit
-  const names = ["b1x", "b2x", "b3x", "b4x", "b5x", "b6x"];
-  for (const x of names) assert.equal((await call("POST", "/sites", { name: x }, boss)).status, 200);
-  assert.equal((await call("GET", "/me", undefined, boss)).d.max, null);
-  for (const x of names) assert.equal((await call("DELETE", "/sites/" + x, undefined, boss)).status, 200);
+test("no limit on how many names a customer holds", async () => {
+  const names = ["a1x", "a2x", "a3x", "a4x", "a5x", "a6x", "a7x"];
+  for (const x of names) assert.equal((await call("POST", "/sites", { name: x }, alice)).status, 200);
+  assert.equal((await call("GET", "/sites", undefined, alice)).d.length, 8);
+  for (const x of names) assert.equal((await call("DELETE", "/sites/" + x, undefined, alice)).status, 200);
 });
 
 test("DNS records need a paid name, then sync to Cloudflare", async () => {

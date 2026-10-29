@@ -23,7 +23,6 @@ export function cfg() {
     priceDefault: Number(env("PRICE_DEFAULT") || 10),
     priceShort: Number(env("PRICE_SHORT") || 50),
     shortMax: Number(env("SHORT_MAX") || 4),
-    maxSites: Number(env("MAX_SITES") || 5),
     payInfo: env("PAY_INFO"),
     sitekey: env("TURNSTILE_SITEKEY"),
     admins: env("ADMIN_EMAILS").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean),
