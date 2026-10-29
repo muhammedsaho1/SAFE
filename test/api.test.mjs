@@ -38,6 +38,11 @@ async function call(method, path, body, cookie = "", ip = "10.0.0." + (++n % 200
   return { status: r.status, d, cookie: (r.headers.get("set-cookie") || "").split(";")[0] };
 }
 const KEY = "a".repeat(64), KEY2 = "b".repeat(64);
+// press the link in the newest "Confirm your email" message sent to this address
+async function confirm(email) {
+  const m = [...sent].reverse().find((x) => x.to[0] === email && /is your safe\.gm code/.test(x.subject));
+  return call("POST", "/verify", { token: m.text.match(/#verify=(\S+)/)[1] });
+}
 let alice, boss;
 
 before(async () => {
@@ -68,6 +73,42 @@ test("register, login, wrong password, me", async () => {
   assert.equal(me.d.email, "alice@example.com"); assert.equal(me.d.isAdmin, false); assert.equal(me.d.dns, true);
   assert.equal((await call("GET", "/me")).status, 401);
   boss = (await call("POST", "/register", { email: "boss@safe.gm", key: KEY })).cookie;
+});
+
+test("new accounts confirm their email before reserving", async () => {
+  const me = await call("GET", "/me", undefined, alice);
+  assert.equal(me.d.verified, false);
+  const r = await call("POST", "/sites", { name: "early" }, alice);
+  assert.equal(r.status, 403); assert.match(r.d.error, /Confirm your email/);
+  assert.equal((await call("POST", "/verify", { token: "x".repeat(30) })).status, 400);
+  assert.equal((await call("POST", "/resend-verify", {}, alice)).status, 200);
+  const ok = await confirm("alice@example.com");
+  assert.equal(ok.status, 200);
+  assert.equal((await call("GET", "/me", undefined, alice)).d.verified, true);
+  // the link works once
+  const m = [...sent].reverse().find((x) => x.to[0] === "alice@example.com" && /is your safe\.gm code/.test(x.subject));
+  assert.equal((await call("POST", "/verify", { token: m.text.match(/#verify=(\S+)/)[1] })).status, 400);
+  assert.equal((await confirm("boss@safe.gm")).status, 200);
+});
+
+test("the 6-digit code in the email confirms too, with limited tries", async () => {
+  const erin = (await call("POST", "/register", { email: "erin@x.com", key: KEY })).cookie;
+  const m = [...sent].reverse().find((x) => x.to[0] === "erin@x.com");
+  const code = m.subject.match(/^(\d{6}) is your/)[1];
+  assert.match(m.text, new RegExp(code));
+  const wrong = code === "000000" ? "111111" : "000000";
+  assert.equal((await call("POST", "/verify-code", { code: "12" }, erin)).status, 400);
+  const w = await call("POST", "/verify-code", { code: wrong }, erin);
+  assert.equal(w.status, 400); assert.match(w.d.error, /4 tries left/);
+  assert.equal((await call("POST", "/verify-code", { code: code.slice(0, 3) + " " + code.slice(3) }, erin)).status, 200);
+  assert.equal((await call("GET", "/me", undefined, erin)).d.verified, true);
+  // too many wrong tries locks the code
+  const fay = (await call("POST", "/register", { email: "fay@x.com", key: KEY })).cookie;
+  const fc = [...sent].reverse().find((x) => x.to[0] === "fay@x.com").subject.slice(0, 6);
+  const bad = fc === "000000" ? "111111" : "000000";
+  for (let i = 0; i < 5; i++) await call("POST", "/verify-code", { code: bad }, fay);
+  assert.match((await call("POST", "/verify-code", { code: fc }, fay)).d.error, /too many wrong tries/);
+  await call("DELETE", "/me", { confirm: "erin@x.com" }, erin); await call("DELETE", "/me", { confirm: "fay@x.com" }, fay);
 });
 
 test("writes must be JSON from our own origin", async () => {
@@ -103,6 +144,11 @@ test("max names per account", async () => {
   for (const x of ["a1x", "a2x", "a3x", "a4x"]) assert.equal((await call("POST", "/sites", { name: x }, alice)).status, 200);
   assert.equal((await call("POST", "/sites", { name: "a5x" }, alice)).status, 400);
   for (const x of ["a1x", "a2x", "a3x", "a4x"]) assert.equal((await call("DELETE", "/sites/" + x, undefined, alice)).status, 200);
+  // admins have no limit
+  const names = ["b1x", "b2x", "b3x", "b4x", "b5x", "b6x"];
+  for (const x of names) assert.equal((await call("POST", "/sites", { name: x }, boss)).status, 200);
+  assert.equal((await call("GET", "/me", undefined, boss)).d.max, null);
+  for (const x of names) assert.equal((await call("DELETE", "/sites/" + x, undefined, boss)).status, 200);
 });
 
 test("DNS records need a paid name, then sync to Cloudflare", async () => {
@@ -277,6 +323,41 @@ test("typing just a Netlify project name points the name at it", async () => {
   assert.equal((await call("PUT", "/sites/alice", { mode: "redirect", target: "alice-shop.netlify.app" }, alice)).status, 200);
 });
 
+test("moving a name to another account keeps it live and its DNS untouched", async () => {
+  const dave = (await call("POST", "/register", { email: "dave@x.com", key: KEY })).cookie;
+  const cfBefore = JSON.stringify([...cfRecords.values()]);
+  assert.equal((await call("POST", "/sites/alice/transfer", { email: "alice@example.com" }, alice)).status, 400); // own email
+  assert.equal((await call("POST", "/sites/alice/transfer", { email: "dave@x.com" }, boss)).status, 404);       // not boss's name
+  assert.equal((await call("POST", "/sites/alice/transfer", { email: "Dave@x.com" }, alice)).status, 200);
+  assert.equal(sent.find((m) => m.to[0] === "dave@x.com" && /being moved/.test(m.subject)) !== undefined, true);
+  assert.equal((await call("GET", "/sites/alice", undefined, alice)).d.transfer, "dave@x.com");
+
+  // dave must confirm his email before he can see or accept it
+  assert.deepEqual((await call("GET", "/transfers", undefined, dave)).d, []);
+  assert.equal((await call("POST", "/transfers/alice/accept", {}, dave)).status, 403);
+  await confirm("dave@x.com");
+  const offers = (await call("GET", "/transfers", undefined, dave)).d;
+  assert.equal(offers.length, 1); assert.equal(offers[0].site, "alice"); assert.equal(offers[0].from_email, "alice@example.com");
+  assert.equal((await call("POST", "/transfers/alice/accept", {}, boss)).status, 404); // not offered to boss
+
+  assert.equal((await call("POST", "/transfers/alice/accept", {}, dave)).status, 200);
+  assert.equal((await call("GET", "/sites", undefined, dave)).d[0].name, "alice");
+  assert.equal((await call("GET", "/sites/alice", undefined, alice)).status, 404);
+  assert.equal(JSON.stringify([...cfRecords.values()]), cfBefore); // nothing in Cloudflare changed
+  assert.ok(sent.find((m) => m.to[0] === "alice@example.com" && /accepted/.test(m.subject)));
+
+  // and back again, this time declined first, then the admin moves it directly
+  assert.equal((await call("POST", "/sites/alice/transfer", { email: "alice@example.com" }, dave)).status, 200);
+  assert.equal((await call("POST", "/transfers/alice/decline", {}, alice)).status, 200);
+  assert.equal((await call("GET", "/sites/alice", undefined, dave)).d.transfer, null);
+  assert.equal((await call("POST", "/admin/sites/alice/owner", { email: "nobody@x.com" }, boss)).status, 404);
+  assert.equal((await call("POST", "/admin/sites/alice/owner", { email: "alice@example.com" }, dave)).status, 403);
+  assert.equal((await call("POST", "/admin/sites/alice/owner", { email: "alice@example.com" }, boss)).status, 200);
+  assert.equal((await call("GET", "/sites/alice", undefined, alice)).status, 200);
+  assert.equal(JSON.stringify([...cfRecords.values()]), cfBefore);
+  await call("DELETE", "/me", { confirm: "dave@x.com" }, dave);
+});
+
 test("reports and admin overview", async () => {
   assert.equal((await call("POST", "/report", { name: "nobody", reason: "scam page here" })).status, 404);
   assert.equal((await call("POST", "/report", { name: "alice.safe.gm", reason: "fake bank login" })).status, 200);
@@ -323,6 +404,8 @@ test("forgot and reset password", async () => {
   assert.equal((await call("POST", "/forgot", { email: "nobody@x.com" })).status, 200);
   assert.equal(sent.length, 0); // same answer, no email: can't probe which accounts exist
   carol = (await call("POST", "/register", { email: "carol@x.com", key: KEY })).cookie;
+  await confirm("carol@x.com");
+  sent.length = 0;
   assert.equal((await call("POST", "/forgot", { email: "Carol@x.com" })).status, 200);
   assert.equal(sent.length, 1);
   const token = sent[0].text.match(/#reset=(\S+)/)[1];

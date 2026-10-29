@@ -91,17 +91,32 @@ function safeTarget(u, base) {
     h !== "localhost" && h !== base && !h.endsWith("." + base);
 }
 
+/*
+  Two copies are kept in Cloudflare's cache for each name:
+  - a fresh copy for 60 seconds, so dashboard changes show within a minute, and
+  - a backup copy for 30 days, used only when Neon can't be reached.
+  So live customer sites keep working during database trouble, maintenance or an update.
+*/
 async function lookup(name, base, env, ctx, deps) {
   if (deps.lookup) return deps.lookup(name);
   const cache = caches.default;
   const key = new Request(`https://${base}/__site-cache/${name}`);
+  const backupKey = new Request(`https://${base}/__site-backup/${name}`);
   const hit = await cache.match(key);
   if (hit) return hit.json();
 
-  const sql = neon(env.DATABASE_URL);
-  const rows = await sql.query("select mode, target, title, content, status, expires_at from sites where name = $1", [name]);
-  const r = rows[0];
-  const site = r ? { ...r, expires_at: r.expires_at ? new Date(r.expires_at).getTime() : null } : null;
-  ctx.waitUntil(cache.put(key, new Response(JSON.stringify(site), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=60" } })));
+  let site;
+  try {
+    const sql = neon(env.DATABASE_URL);
+    const rows = await sql.query("select mode, target, title, content, status, expires_at from sites where name = $1", [name]);
+    const r = rows[0];
+    site = r ? { ...r, expires_at: r.expires_at ? new Date(r.expires_at).getTime() : null } : null;
+  } catch (e) {
+    const old = await cache.match(backupKey);
+    if (old) return old.json();
+    throw e;
+  }
+  const put = (k, age) => cache.put(k, new Response(JSON.stringify(site), { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${age}` } }));
+  ctx.waitUntil(Promise.all([put(key, 60), put(backupKey, 2592000)]));
   return site;
 }

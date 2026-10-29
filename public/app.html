@@ -290,6 +290,12 @@ input[aria-invalid="true"]{box-shadow:0 0 0 2px var(--flag)}
   .tabs{top:53px}
   .box{padding:18px;border-radius:22px}
 }
+.verify{border:2px solid color-mix(in srgb,var(--river) 30%,transparent)}
+.coderow{display:flex;gap:10px;margin-top:14px;align-items:center}.coderow input{flex:1;min-width:0}
+#vcode{font:700 24px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.3em;text-align:center}
+.link.inl{padding:0;font-size:inherit}
+.offer{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 0;border-bottom:1px solid var(--line)}
+.offer:last-child{border-bottom:0}.offer b{font:700 18px var(--display)}.offer .actions{margin-top:0}
 @media (prefers-reduced-motion:reduce){#panel>*{animation:none!important}}
 </style>
 </head>
@@ -330,6 +336,10 @@ async function init(){
   }
   if(location.hash.startsWith("#report"))return renderReport();
   if(location.hash.startsWith("#reset="))return renderReset();
+  if(location.hash.startsWith("#verify=")){
+    const token=location.hash.slice(8);history.replaceState(null,"",location.pathname);
+    try{await api("/verify","POST",{token});toast("Email confirmed. Thank you!")}catch(e){toast(e.message)}
+  }
   try{ME=await api("/me")}catch{return renderAuth()}
   try{await route()}catch(e){if(location.hash.startsWith("#manage=")){history.replaceState(null,"",location.pathname);toast(e.message);return renderDash()}throw e}
 }
@@ -418,21 +428,37 @@ const TOP=()=>`<div class="top"><a class="logo" href="#" data-act="back-list">${
 const FOOT=`<div class="foot"><span>Need help or want to report a page?</span><span><a href="#report" data-act="report">Report abuse</a> &nbsp;&middot;&nbsp; <a href="/terms">Terms</a> &nbsp;&middot;&nbsp; <a href="/privacy">Privacy</a> &nbsp;&middot;&nbsp; <a href="#" data-act="del-account" style="color:var(--flag)">Delete account</a></span></div>`;
 
 async function route(){
-  const m=location.hash.match(/^#manage=([a-z0-9-]+)(?:\/(dns))?/);
-  if(m)return renderManage(m[1],m[2]==="dns"?"dns":"domain");
+  const m=location.hash.match(/^#manage=([a-z0-9-]+)(?:\/(dns|transfer))?/);
+  if(m)return renderManage(m[1],m[2]||"domain");
   return renderDash();
 }
 
+function verifyCard(){
+  if(ME.verified)return "";
+  return `<section class="box verify" aria-labelledby="vh"><h2 id="vh">Confirm your email</h2>
+    <p class="help">We sent a 6-digit code to <b>${esc(ME.email)}</b>. Type it here, or press the button in the email. You can reserve names once your email is confirmed.</p>
+    <div class="coderow"><input id="vcode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456" aria-label="6-digit code">
+      <button class="btn" data-act="v-code">Confirm</button></div>
+    <p class="help">No email? Check your spam folder, or <button class="link inl" data-act="v-resend">send a new code</button>.</p>
+    <p id="vmsg" class="help err" role="alert"></p></section>`;
+}
+function offersCard(offers){
+  if(!offers.length)return "";
+  return `<section class="box offers"><h2>Names waiting for you</h2>
+    ${offers.map(o=>`<div class="offer"><div><b>${esc(o.site)}.${esc(BASE)}</b><p class="help">From ${esc(o.from_email)}. Offer ends ${fmt(o.expires_at)}. It keeps working while it moves.</p></div>
+      <div class="actions"><button class="btn small" data-act="t-accept" data-name="${esc(o.site)}">Accept</button><button class="btn ghost small" data-act="t-decline" data-name="${esc(o.site)}">Decline</button></div></div>`).join("")}</section>`;
+}
 async function renderDash(){
-  const sites=await api("/sites");
+  const [sites,offers]=await Promise.all([api("/sites"),api("/transfers").catch(()=>[])]);
   const live=sites.filter(isLive).length,waiting=sites.filter(s=>!s.expires_at).length;
   const soon=sites.filter(s=>isLive(s)&&s.expires_at-Date.now()<30*864e5).length;
   const pre=(location.hash.match(/^#claim=([a-z0-9-]+)/)||[])[1]||"";
   $("#app").innerHTML=`<div class="shell">${TOP()}
   <h1 class="page">Domain List</h1>
-  <p class="summary">${sites.length} of ${ME.max} names in use.</p>
+  <p class="summary">${ME.max?`${sites.length} of ${ME.max} names in use.`:`${sites.length} name${sites.length===1?"":"s"}. Admin accounts have no limit.`}</p>
   <div class="stats"><div class="stat"><b>${live}</b><span>Live</span></div><div class="stat"><b>${waiting}</b><span>Waiting for payment</span></div><div class="stat"><b>${soon}</b><span>Renew within 30 days</span></div></div>
 
+  ${verifyCard()}${offersCard(offers)}
   <section class="claim" aria-labelledby="ch">
     <h2 id="ch">Claim a name</h2>
     <p class="hint">${money(ME.priceDefault)} a year. Short names, up to ${ME.shortMax} characters, ${money(ME.priceShort)} a year.</p>
@@ -507,6 +533,7 @@ async function renderManage(name,tab){
   <div class="tabs" role="tablist">
     <button role="tab" data-act="m-tab" data-tab="domain" aria-selected="${tab==="domain"}">Domain</button>
     <button role="tab" data-act="m-tab" data-tab="dns" aria-selected="${tab==="dns"}">Advanced DNS</button>
+    <button role="tab" data-act="m-tab" data-tab="transfer" aria-selected="${tab==="transfer"}">Transfer</button>
   </div>
   <div id="panel"></div>
   ${FOOT}</div>`;
@@ -515,7 +542,7 @@ async function renderManage(name,tab){
 
 function renderPanel(){
   const p=$("#panel");if(!p||!M)return;
-  p.innerHTML=M.tab==="dns"?dnsPanel():domainPanel();
+  p.innerHTML=M.tab==="dns"?dnsPanel():M.tab==="transfer"?transferPanel():domainPanel();
 }
 
 // ----- Domain tab -----
@@ -580,6 +607,24 @@ function nsView(disabled){
     ${saved?`<p class="help">Your ${saved} DNS record${saved===1?"":"s"} in Advanced DNS stay saved but switched off while custom DNS is on. Switch back any time to turn them on again.</p>`:""}`
   :`<p class="help">${cur==="custom"?`Save to stop using custom DNS. ${esc(M.site.name)}.${esc(BASE)} comes back here and your saved records in Advanced DNS switch on again.`:`${esc(BASE)} runs the DNS for this name. Use <b>Point to my project</b> above and <b>Advanced DNS</b> for records.`}</p>`}
   <p id="ns-msg" class="help err" role="alert"></p>`;
+}
+
+// ----- Transfer tab: move the name into a customer's own account -----
+function transferPanel(){
+  const s=M.site,full=`${esc(s.name)}.${esc(BASE)}`;
+  const owner=`<section class="box"><h2>Owner</h2><dl class="kv"><dt>Account</dt><dd>${esc(s.owner||ME.email)}</dd><dt>Name</dt><dd>${full}</dd></dl>
+    <p class="help">Payment confirmations, renewal reminders and password resets for this name go to this email.</p></section>`;
+  const move=s.transfer
+    ?`<section class="box"><h2>Waiting to be accepted</h2>
+      <p class="help">${full} has been offered to <b>${esc(s.transfer)}</b>. It moves when they log in with that email and press <b>Accept</b>. The offer lasts 7 days.</p>
+      <div class="actions"><button class="btn ghost small" data-act="t-send-again">Send the email again</button><button class="btn danger small" data-act="t-cancel">Cancel the offer</button></div></section>`
+    :`<section class="box"><h2>Move to another account</h2>
+      <p class="help">Give ${full} to a customer so they can manage it from their own dashboard. We email them, and it moves when they accept with that email. If they don't have an account yet, they create one with that email first.</p>
+      <div class="coderow"><input id="t-email" type="email" inputmode="email" autocapitalize="none" placeholder="customer@example.com" aria-label="Customer's email">
+        <button class="btn" data-act="t-send">Send</button></div>
+      <p class="help">Nothing goes offline: where it points, its DNS records and its expiry date stay the same. You lose access once they accept.</p>
+      <p id="t-msg" class="help err" role="alert"></p></section>`;
+  return owner+move;
 }
 
 // ----- Advanced DNS tab -----
@@ -708,6 +753,7 @@ async function loadAdmin(){
   ${d.sites.map(s=>`<div class="arow"><span class="who2"><b>${esc(s.name)}</b> ${esc(s.mode)} ${esc(s.target||"")}<br><small class="muted">${esc(s.email)}, ${esc(s.status)}, ${s.expires_at?"until "+fmt(s.expires_at):"unpaid"}</small></span>
     <button class="btn small" data-act="a-paid" data-name="${esc(s.name)}">Paid +1 year</button>
     <button class="btn ghost small" data-act="a-status" data-name="${esc(s.name)}" data-to="${s.status==="active"?"suspended":"active"}">${s.status==="active"?"Suspend":"Restore"}</button>
+    <button class="btn ghost small" data-act="a-move" data-name="${esc(s.name)}">Move to…</button>
     <button class="btn danger small" data-act="a-del" data-name="${esc(s.name)}">Delete</button></div>`).join("")}</details>`;
 }
 
@@ -754,10 +800,30 @@ async function act(a,b){
     }
 
     // --- manage page ---
+    if(a==="v-code"){
+      const m=$("#vmsg");
+      try{await api("/verify-code","POST",{code:$("#vcode").value});ME.verified=true;toast("Email confirmed. Thank you!");return renderDash()}
+      catch(e){m.textContent=e.message}return;
+    }
+    if(a==="v-resend"){await api("/resend-verify","POST",{});$("#vmsg").className="help muted";$("#vmsg").textContent="A new code is on its way. Only the newest code works.";return}
+    if(a==="t-accept"){await api("/transfers/"+encodeURIComponent(b.dataset.name)+"/accept","POST",{});toast(b.dataset.name+"."+BASE+" is now yours");return renderDash()}
+    if(a==="t-decline"){if(!confirm("Decline "+b.dataset.name+"."+BASE+"?"))return;await api("/transfers/"+encodeURIComponent(b.dataset.name)+"/decline","POST",{});toast("Declined");return renderDash()}
+    if(a==="t-send"||a==="t-send-again"){
+      const email=a==="t-send"?$("#t-email").value.trim():M.site.transfer;
+      try{const r=await api("/sites/"+encodeURIComponent(M.site.name)+"/transfer","POST",{email});await reloadManage();
+        toast(r.emailed===false?"Offer saved. Email isn't switched on, so tell them to log in with "+email+".":"Sent to "+email)}
+      catch(e){const m=$("#t-msg");if(m)m.textContent=e.message;else toast(e.message)}return;
+    }
+    if(a==="t-cancel"){await api("/sites/"+encodeURIComponent(M.site.name)+"/transfer","DELETE");await reloadManage();return toast("Offer cancelled")}
+    if(a==="a-move"){
+      const email=prompt("Move "+b.dataset.name+"."+BASE+" straight into which account? Type the customer's email (they must already have an account).");
+      if(!email)return;
+      await api("/admin/sites/"+encodeURIComponent(b.dataset.name)+"/owner","POST",{email});toast("Moved to "+email);return renderDash();
+    }
     if(a==="m-tab"){
       M.tab=b.dataset.tab;M.edit=null;
       document.querySelectorAll(".tabs [role=tab]").forEach(x=>x.setAttribute("aria-selected",x===b));
-      history.replaceState(null,"","#manage="+M.site.name+(M.tab==="dns"?"/dns":""));
+      history.replaceState(null,"","#manage="+M.site.name+(M.tab==="domain"?"":"/"+M.tab));
       return renderPanel();
     }
     if(a==="m-mode"){
@@ -855,12 +921,17 @@ const demoDb={sites:[
   {name:"alice",mode:"proxy",title:"alice",content:"",target:"https://alice-shop.netlify.app/",status:"active",expires_at:Date.now()+320*DAY,created_at:Date.now()-45*DAY},
   {name:"kora",mode:"redirect",title:"kora",content:"",target:"https://kora-music.netlify.app/",status:"active",expires_at:Date.now()+12*DAY,created_at:Date.now()-353*DAY},
   {name:"studio",mode:"page",title:"Jallow Studio",content:"Wedding photography. Message us to book a date.",target:null,status:"active",expires_at:null,created_at:Date.now()-DAY},
-],recs:{alice:[{id:1,host:"@",type:"MX",value:"10 mail.example.com",ttl:1},{id:2,host:"_dmarc",type:"TXT",value:"v=DMARC1; p=none",ttl:3600},{id:3,host:"blog",type:"CNAME",value:"alice-blog.netlify.app",ttl:1}]},next:10};
+],offers:[{site:"fatou",from_email:"www.safe.gm@gmail.com",expires_at:Date.now()+6*DAY}],verified:false,recs:{alice:[{id:1,host:"@",type:"MX",value:"10 mail.example.com",ttl:1},{id:2,host:"_dmarc",type:"TXT",value:"v=DMARC1; p=none",ttl:3600},{id:3,host:"blog",type:"CNAME",value:"alice-blog.netlify.app",ttl:1}]},next:10};
 const demoExpand=t=>{const v=expandTarget(t);try{const u=new URL(v);if(u.protocol!=="https:")throw 0;return u.toString()}catch{throw new Error("Enter your project's full address, starting with https://")}};
 const demoRoute=(p,m,b)=>{
   const sub=p.split("/").filter(Boolean);
   const nsOf=n=>(demoDb.recs[n]||[]).filter(isApexNs).map(r=>r.value);
-  if(p==="/me")return{email:"amina@example.com",base:"safe.gm",max:5,isAdmin:true,dns:true,currency:"USD",priceDefault:10,priceShort:50,shortMax:4,payInfo:"Send the amount by mobile money, then message us the payment note."};
+  if(p==="/transfers")return demoDb.offers;
+  if(sub[0]==="transfers"){const i=demoDb.offers.findIndex(o=>o.site===sub[1]);const o=demoDb.offers.splice(i,1)[0];
+    if(sub[2]==="accept")demoDb.sites.push({name:o.site,mode:"proxy",title:o.site,content:"",target:"https://fatou-cakes.netlify.app/",status:"active",expires_at:Date.now()+200*DAY,created_at:Date.now()-100*DAY});return{ok:true}}
+  if(p==="/verify-code"){if(String(b.code).replace(/\D/g,"")!=="123456")throw new Error("That code isn't right. 4 tries left.");demoDb.verified=true;return{ok:true}}
+  if(sub[0]==="sites"&&sub[2]==="transfer"){const s=demoDb.sites.find(x=>x.name===sub[1]);s.transfer=m==="DELETE"?null:b.email.toLowerCase();return{ok:true,emailed:true}}
+  if(p==="/me")return{verified:demoDb.verified,emailOn:true,email:"amina@example.com",base:"safe.gm",max:5,isAdmin:true,dns:true,currency:"USD",priceDefault:10,priceShort:50,shortMax:4,payInfo:"Send the amount by mobile money, then message us the payment note."};
   if(p==="/sites"&&m==="GET")return demoDb.sites.map(s=>({...s,price:s.name.length<=4?50:10,custom:nsOf(s.name).length>0}));
   if(p==="/sites"&&m==="POST"){demoDb.sites.push({name:b.name,mode:"page",title:b.name,content:b.content,target:null,status:"active",expires_at:null,created_at:Date.now()});return{ok:true}}
   if(sub[0]==="available")return{available:!["amina","shop","kora","alice"].includes(sub[1])};
@@ -882,7 +953,7 @@ const demoRoute=(p,m,b)=>{
   }
   if(sub[0]==="sites"&&sub.length===2){
     const s=demoDb.sites.find(x=>x.name===sub[1]);if(!s)throw new Error("We couldn't find that name in your account.");
-    if(m==="GET")return{...s,price:s.name.length<=4?50:10,nameservers:nsOf(s.name),hostRecords:(demoDb.recs[s.name]||[]).filter(r=>!isApexNs(r)).length};
+    if(m==="GET")return{...s,price:s.name.length<=4?50:10,nameservers:nsOf(s.name),hostRecords:(demoDb.recs[s.name]||[]).filter(r=>!isApexNs(r)).length,owner:"amina@example.com",transfer:s.transfer||null};
     if(m==="PUT"){Object.assign(s,{mode:b.mode,target:b.mode==="page"?s.target:demoExpand(b.target),title:b.title,content:b.content});return{ok:true}}
     if(m==="DELETE"){demoDb.sites=demoDb.sites.filter(x=>x.name!==sub[1]);return{ok:true}}
   }

@@ -51,6 +51,7 @@ async function route(req, context) {
   if (m === "POST" && (p[0] === "register" || p[0] === "login") && p.length === 1) return auth(p[0], body, ip);
   if (m === "POST" && p[0] === "forgot" && p.length === 1) return forgot(body, ip, c);
   if (m === "POST" && p[0] === "reset" && p.length === 1) return reset(body, ip);
+  if (m === "POST" && p[0] === "verify" && p.length === 1) return verify(body, ip);
 
   if (m === "POST" && p[0] === "report" && p.length === 1) {
     const name = String(body.name || "").trim().toLowerCase().replace(new RegExp(`\\.${c.base.replace(/\./g, "\\.")}$`), "");
@@ -85,10 +86,21 @@ async function route(req, context) {
   }
 
   if (m === "GET" && p[0] === "me")
-    return json({ email: user.email, base: c.base, max: c.maxSites, isAdmin, dns: c.dns, currency: c.currency,
+    return json({ email: user.email, verified: user.verified, emailOn: C.emailEnabled(), base: c.base, max: isAdmin ? null : c.maxSites, isAdmin, dns: c.dns, currency: c.currency,
       priceDefault: c.priceDefault, priceShort: c.priceShort, shortMax: c.shortMax, payInfo: c.payInfo });
 
-  if (p[0] === "sites") return sites(m, p, body, user, c);
+  if (m === "POST" && p[0] === "verify-code" && p.length === 1) {
+    if (user.verified) return json({ ok: true, already: true });
+    return verifyCode(user, body, ip);
+  }
+  if (m === "POST" && p[0] === "resend-verify" && p.length === 1) {
+    if (user.verified) return json({ ok: true, already: true });
+    await limit(ip);
+    await sendVerify(user.id, user.email, c);
+    return json({ ok: true });
+  }
+  if (p[0] === "transfers") return incoming(m, p, { ...user, isAdmin }, c);
+  if (p[0] === "sites") return sites(m, p, body, { ...user, isAdmin }, c);
   if (p[0] === "admin") {
     if (!isAdmin) fail("Not allowed.", 403);
     return admin(m, p, body);
@@ -109,6 +121,9 @@ async function auth(kind, body, ip) {
     const r = await q("insert into users(email, pass) values($1,$2) on conflict (email) do nothing returning id", [email, await C.hashKey(key)]);
     if (!r.length) fail("That email already has an account. Log in instead.", 409);
     userId = r[0].id;
+    // without an email service nobody could ever confirm, so accounts count as confirmed until Resend is set up
+    if (C.emailEnabled()) await sendVerify(userId, email, C.cfg());
+    else await q("update users set email_verified_at=now() where id=$1", [userId]);
   } else {
     const [u] = await q("select id, pass from users where email=$1", [email]);
     if (!u || !(await C.checkKey(key, u.pass))) fail("Wrong email or password.", 401);
@@ -167,11 +182,76 @@ async function reset(body, ip) {
   return startSession(r.user_id);
 }
 
+// ---------- email confirmation ----------
+async function sendVerify(userId, email, c) {
+  const token = C.newToken(), code = C.newCode();
+  await q("delete from email_tokens where user_id=$1", [userId]);
+  await q("insert into email_tokens(token_hash, user_id, code_hash, expires_at) values($1,$2,$3, now() + interval '3 days')",
+    [C.sha256(token), userId, C.sha256(`${userId}:${code}`)]);
+  await C.sendEmail(email, `${code} is your ${c.base} code`, "Confirm your email",
+    [`Welcome to ${c.base}. Your confirmation code is ${code}. Type it into your dashboard, or press the button below. Both work for 3 days.`,
+      "Your names are tied to this email. It's where we send payment confirmations, renewal reminders and password resets.",
+      "If you didn't create an account, ignore this email."],
+    { label: "Confirm my email", url: `https://${c.base}/app#verify=${token}` });
+}
+// the 6-digit code from the email, typed into the dashboard while logged in
+async function verifyCode(user, body, ip) {
+  const code = String(body.code || "").replace(/\D/g, "");
+  if (code.length !== 6) fail("Enter the 6-digit code from the email.");
+  await limit(ip);
+  const [t] = await q("select token_hash, code_hash, tries from email_tokens where user_id=$1 and expires_at > now()", [user.id]);
+  if (!t || t.tries >= 5) fail("This code has expired or had too many wrong tries. Press Resend for a new one.", 400);
+  if (t.code_hash !== C.sha256(`${user.id}:${code}`)) {
+    await q("update email_tokens set tries=tries+1 where token_hash=$1", [t.token_hash]);
+    fail(`That code isn't right. ${Math.max(0, 4 - t.tries)} tries left.`);
+  }
+  await q("delete from email_tokens where user_id=$1", [user.id]);
+  await q("update users set email_verified_at=coalesce(email_verified_at, now()) where id=$1", [user.id]);
+  return json({ ok: true });
+}
+async function verify(body, ip) {
+  const token = String(body.token || "");
+  if (!/^[A-Za-z0-9_-]{20,}$/.test(token)) fail("Bad request.");
+  await limit(ip);
+  const [r] = await q("delete from email_tokens where token_hash=$1 and expires_at > now() returning user_id", [C.sha256(token)]);
+  if (!r) fail("This link has expired or was already used. Log in and press Resend to get a new one.", 400);
+  await q("update users set email_verified_at=coalesce(email_verified_at, now()) where id=$1", [r.user_id]);
+  return json({ ok: true });
+}
+
+// ---------- names offered to this account ----------
+async function incoming(m, p, user, c) {
+  if (m === "GET" && p.length === 1) {
+    if (!user.verified) return json([]);
+    const rows = await q(`select t.site, u.email as from_email, t.expires_at from transfers t join users u on u.id=t.from_user
+      where t.to_email=$1 and t.expires_at > now() order by t.created_at`, [user.email]);
+    return json(rows.map((r) => ({ ...r, expires_at: ms(r.expires_at) })));
+  }
+  const name = String(p[1] || "").toLowerCase();
+  if (m === "POST" && p.length === 3 && ["accept", "decline"].includes(p[2])) {
+    if (!user.verified) fail("Confirm your email address first.", 403);
+    const [t] = await q("select * from transfers where site=$1 and to_email=$2 and expires_at > now()", [name, user.email]);
+    if (!t) fail("That offer has expired or was cancelled.", 404);
+    if (p[2] === "decline") { await q("delete from transfers where site=$1", [name]); return json({ ok: true }); }
+    const [{ k }] = await q("select count(*)::int as k from sites where user_id=$1", [user.id]);
+    if (!user.isAdmin && k >= c.maxSites) fail(`You can have up to ${c.maxSites} names. Delete one first.`);
+    // only the owner changes: DNS, where it points and the expiry date stay exactly the same, so nothing goes offline
+    const moved = await q("update sites set user_id=$1, updated_at=now() where name=$2 and user_id=$3 returning name", [user.id, name, t.from_user]);
+    await q("delete from transfers where site=$1", [name]);
+    if (!moved.length) fail("That offer has expired or was cancelled.", 404);
+    const [from] = await q("select email from users where id=$1", [t.from_user]);
+    if (from) await C.sendEmail(from.email, `${name}.${c.base} was accepted`, `${name}.${c.base} has moved`,
+      [`${user.email} accepted ${name}.${c.base}. It's now in their account and no longer in yours.`]);
+    return json({ ok: true });
+  }
+  fail("Not found.", 404);
+}
+
 async function currentUser(req) {
   const tokens = [...(req.headers.get("cookie") || "").matchAll(/(?:^|;\s*)__Host-sid=([A-Za-z0-9_-]{20,})/g)].map((m) => m[1]).slice(0, 3);
   for (const t of tokens) {
     const h = C.sha256(t);
-    const [u] = await q("select u.id, u.email from sessions s join users u on u.id=s.user_id where s.token_hash=$1 and s.expires_at > now()", [h]);
+    const [u] = await q("select u.id, u.email, u.email_verified_at is not null as verified from sessions s join users u on u.id=s.user_id where s.token_hash=$1 and s.expires_at > now()", [h]);
     if (u) return { ...u, tokenHash: h };
   }
   return null;
@@ -211,8 +291,9 @@ async function sites(m, p, b, user, c) {
     const n = String(b.name || "").trim().toLowerCase();
     const why = C.nameProblem(n);
     if (why) fail(why);
+    if (!user.verified) fail("Confirm your email address first. Check your inbox for the link, or press Resend.", 403);
     const [{ k }] = await q("select count(*)::int as k from sites where user_id=$1", [user.id]);
-    if (k >= c.maxSites) fail(`You can have up to ${c.maxSites} names.`);
+    if (!user.isAdmin && k >= c.maxSites) fail(`You can have up to ${c.maxSites} names.`);
     const f = siteFields({ mode: "page", title: b.title || n, content: b.content || "Coming soon." }, c);
     const r = await q(`insert into sites(name, user_id, mode, title, content) values($1,$2,$3,$4,$5)
       on conflict (name) do nothing returning name`, [n, user.id, f.mode, f.title, f.content]);
@@ -226,7 +307,8 @@ async function sites(m, p, b, user, c) {
     return json({ name: s.name, mode: s.mode, target: s.target, title: s.title, content: s.content, status: s.status,
       expires_at: ms(s.expires_at), created_at: ms(s.created_at), price: C.priceOf(s.name, c),
       nameservers: recs.filter((r) => r.host === "@" && r.type === "NS").map((r) => r.value),
-      hostRecords: recs.filter((r) => !(r.host === "@" && r.type === "NS")).length });
+      hostRecords: recs.filter((r) => !(r.host === "@" && r.type === "NS")).length,
+      owner: user.email, transfer: (await q("select to_email from transfers where site=$1 and expires_at > now()", [name]))[0]?.to_email || null });
   }
 
   if (p.length === 2 && m === "PUT") {
@@ -241,6 +323,25 @@ async function sites(m, p, b, user, c) {
     await C.syncSite(name, { off: true });
     await q("delete from sites where name=$1", [name]);
     return json({ ok: true });
+  }
+
+  // ----- move a name to another account (like Namecheap's push) -----
+  if (p[2] === "transfer" && p.length === 3) {
+    const s = await ownSite(name, user);
+    if (m === "DELETE") { await q("delete from transfers where site=$1", [name]); return json({ ok: true }); }
+    if (m === "POST") {
+      const to = cleanEmail(b.email);
+      if (to === user.email) fail("That's your own email. Enter the email of the account it should go to.");
+      await q(`insert into transfers(site, from_user, to_email) values($1,$2,$3)
+        on conflict (site) do update set to_email=$3, from_user=$2, created_at=now(), expires_at=now() + interval '7 days'`, [name, user.id, to]);
+      const full = `${s.name}.${c.base}`;
+      await C.sendEmail(to, `${full} is being moved to you`, `${full} is waiting for you`,
+        [`${user.email} wants to move ${full} into your ${c.base} account.`,
+          `Log in or create an account with this email address (${to}) and press Accept. The offer lasts 7 days.`,
+          "Everything keeps working while it moves: where it points, its DNS records and its expiry date stay the same."],
+        { label: "Open my dashboard", url: `https://${c.base}/app` });
+      return json({ ok: true, emailed: C.emailEnabled() });
+    }
   }
 
   if (p[2] === "records") {
@@ -381,6 +482,14 @@ async function admin(m, p, b) {
       if (!["active", "suspended"].includes(b.status)) fail("Bad status.");
       await q("update sites set status=$1, updated_at=now() where name=$2", [b.status, name]);
       await C.syncSite(name);
+      return json({ ok: true });
+    }
+    if (m === "POST" && p[3] === "owner") {
+      const email = cleanEmail(b.email);
+      const [u] = await q("select id from users where email=$1", [email]);
+      if (!u) fail("No account uses that email yet. Ask them to sign up first, or send the name from its Transfer tab.", 404);
+      await q("update sites set user_id=$1, updated_at=now() where name=$2", [u.id, name]);
+      await q("delete from transfers where site=$1", [name]);
       return json({ ok: true });
     }
     if (m === "DELETE" && p.length === 3) {

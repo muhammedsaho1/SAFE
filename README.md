@@ -89,7 +89,15 @@ pg_dump "YOUR_MAIN_CONNECTION_STRING" > safe-backup.sql
 ### 8. Public Suffix List (later)
 Read `PSL-SUBMISSION.md`. Submit once safe.gm has steady real usage.
 
+## Customer accounts
+- Every customer signs up with their own email and gets their own dashboard: Domain List, Manage, Advanced DNS and Transfer. They see only their own names. Admins also see the Admin section.
+- **Email confirmation:** new accounts get an email with a 6-digit code and a button. They type the code into the dashboard or press the button. Names can only be reserved once the email is confirmed. Codes last 3 days and stop working after 5 wrong tries. Accounts made before this update count as confirmed. Until `RESEND_API_KEY` is set, emails can't be sent, so new accounts are confirmed automatically.
+- **Moving a name to a customer:** Manage → Transfer → type their email → Send. They get an email, log in (or sign up) with that email and press Accept. The offer lasts 7 days. Admins can also press **Move to…** in Admin to move a name straight into an existing account. Moving never changes DNS, where the name points or its expiry, so the site stays live.
+- Needs `db/migrate-accounts.sql` run once in the Neon SQL Editor before uploading the code.
+
 ## What customers get by email
+- Email confirmation code and link when they sign up
+- "A name is waiting for you" when someone moves a name to them, and "accepted" to the sender
 - Password reset link (1 hour, single use, logs out other devices)
 - "Your name is live" when you mark a payment
 - Renewal reminder 7 days before expiry
@@ -108,6 +116,14 @@ Customers reserve a name (held 72 hours), pay you using `PAY_INFO`, and you pres
 - Passwords are stretched in the browser (PBKDF2) and again on the server (scrypt). Login and reset are rate-limited.
 - The login cookie is `__Host-sid`: customer names on *.safe.gm can't plant or read it.
 - Customers can delete their account (and every name and DNS record) from the dashboard.
+
+## Updating without breaking live sites
+Customer names (like `nurr.safe.gm`) are served by the Cloudflare Worker straight from Neon. The dashboard and API run on Netlify. Updating one doesn't stop the other.
+- **Never disable or pause the Netlify project to update.** Just commit to GitHub. Netlify builds the new version next to the old one and switches over in one step only when the build succeeds. A failed build leaves the old version running.
+- **Undo a bad update in one click:** Netlify → Deploys → pick the last good deploy → **Publish deploy**. For the Worker: `npx wrangler rollback` inside `edge/`.
+- **Database changes are always additive** (new columns or tables, never deleting or renaming), so the old and new versions can both run during the switch. A zip that needs SQL says so, and you run the SQL **before** uploading the code.
+- **The Worker keeps a 30-day backup copy of every name** in Cloudflare's cache. If Neon can't be reached, live sites keep working from that copy.
+- Names only go offline when they expire, are suspended, or are deleted. An update never changes `expires_at` or `status`.
 
 ## Tests
 ```bash

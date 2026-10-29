@@ -1,6 +1,6 @@
 // Shared logic for the safe.gm API and the hourly cleanup.
 import { neon } from "@neondatabase/serverless";
-import { scrypt as _scrypt, randomBytes, createHash, timingSafeEqual } from "node:crypto";
+import { scrypt as _scrypt, randomBytes, randomInt, createHash, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { isIPv4, isIPv6 } from "node:net";
 
@@ -72,6 +72,7 @@ export async function checkKey(key, stored) {
 }
 export const sha256 = (s) => createHash("sha256").update(s).digest("hex");
 export const newToken = () => randomBytes(32).toString("base64url");
+export const newCode = () => String(randomInt(0, 1000000)).padStart(6, "0");
 
 export async function verifyTurnstile(token, ip) {
   const secret = env("TURNSTILE_SECRET");
@@ -342,6 +343,8 @@ export async function cleanup() {
     }
   }
   await q("delete from password_resets where expires_at < now()");
+  await q("delete from email_tokens where expires_at < now()");
+  await q("delete from transfers where expires_at < now()");
   await q("delete from sessions where expires_at < now()");
   await q("delete from auth_attempts where at < now() - interval '1 day'");
   return log;
