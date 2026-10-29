@@ -42,7 +42,7 @@ export const NAME_RE = /^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/;
 const RESERVED = new Set(("www api app admin administrator mail email smtp imap pop ftp ns ns1 ns2 ns3 dns cdn static assets img images media " +
   "status help support blog docs dashboard login logout signup register account accounts billing pay payment payments secure security " +
   "root test dev staging beta safe gm abuse postmaster hostmaster webmaster webmail autodiscover autoconfig localhost official verify " +
-  "verification news info contact about send resend bounce bounces noreply no-reply terms privacy legal").split(" "));
+  "verification news info contact about send resend bounce bounces noreply no-reply terms privacy legal em brevo mta mx smtp2 dkim dmarc spf").split(" "));
 // Anything that looks like a bank, wallet, telecom, government or big brand: blocked to stop phishing.
 const BLOCK_PARTS = ["bank", "paypal", "google", "facebook", "whatsapp", "instagram", "microsoft", "appleid", "apple-id", "icloud",
   "binance", "coinbase", "afrimoney", "qmoney", "wavemoney", "wave-money", "gtbank", "ecobank", "trustbank", "accessbank", "zenith",
@@ -84,12 +84,13 @@ export async function verifyTurnstile(token, ip) {
   if (!d.success) fail("The check didn't pass. Try again.");
 }
 
-// ---------- email (Resend) ----------
-export const emailEnabled = () => !!env("RESEND_API_KEY");
+// ---------- email (Brevo, or Resend as a fallback) ----------
+// Brevo (BREVO_API_KEY) is used when set; Resend (RESEND_API_KEY) still works as a fallback.
+export const emailEnabled = () => !!(env("BREVO_API_KEY") || env("RESEND_API_KEY"));
 const escH = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 // One clean, branded layout for every email. lines = paragraphs, button = { label, url }.
-export function emailHtml(title, lines, button) {
+export function emailHtml(title, lines, button, unsub) {
   const base = cfg().base;
   return `<!doctype html><html><body style="margin:0;background:#F4F6FB;font-family:Helvetica,Arial,sans-serif;color:#0B1B3A">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4F6FB;padding:32px 12px"><tr><td align="center">
@@ -99,23 +100,55 @@ export function emailHtml(title, lines, button) {
 <tr><td style="padding:0 28px;font-size:26px;line-height:1.2;font-weight:800">${escH(title)}</td></tr>
 ${lines.map((l) => `<tr><td style="padding:14px 28px 0;font-size:16px;line-height:1.55;color:#4A5873">${escH(l)}</td></tr>`).join("")}
 ${button ? `<tr><td style="padding:24px 28px 4px"><a href="${escH(button.url)}" style="display:inline-block;background:#D6182E;color:#ffffff;text-decoration:none;font-weight:700;padding:13px 24px;border-radius:999px">${escH(button.label)}</a></td></tr>` : ""}
-<tr><td style="padding:26px 28px 28px;font-size:13px;color:#8A96B2">You're getting this because you have an account at ${escH(base)}.</td></tr>
+<tr><td style="padding:26px 28px 28px;font-size:13px;color:#8A96B2">${unsub ? `You're getting this because you subscribed to updates from ${escH(base)}. <a href="${escH(unsub)}" style="color:#8A96B2">Unsubscribe</a>` : `You're getting this because you have an account at ${escH(base)}.`}</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
-export async function sendEmail(to, subject, title, lines, button) {
-  if (!emailEnabled()) return false;
+// opts.unsub: an unsubscribe link, shown in the footer and sent as List-Unsubscribe so mail apps show their own button
+const emailBody = (to, subject, title, lines, button, opts = {}) => {
   const c = cfg();
-  const text = [title, "", ...lines, ...(button ? ["", `${button.label}: ${button.url}`] : [])].join("\n");
-  try {
-    const r = await fetch("https://api.resend.com/emails", {
+  const text = [title, "", ...lines, ...(button ? ["", `${button.label}: ${button.url}`] : []), ...(opts.unsub ? ["", `Unsubscribe: ${opts.unsub}`] : [])].join("\n");
+  return {
+    from: env("EMAIL_FROM") || `${c.base} <no-reply@${c.base}>`, to: [to], subject, text,
+    ...(env("EMAIL_REPLY_TO") ? { reply_to: env("EMAIL_REPLY_TO") } : {}), html: emailHtml(title, lines, button, opts.unsub),
+    ...(opts.unsub ? { headers: { "List-Unsubscribe": `<${opts.unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } } : {}),
+  };
+};
+// "safe.gm <no-reply@safe.gm>" -> { name, email }
+const addr = (v) => { const m = String(v).match(/^\s*(.*?)\s*<([^>]+)>\s*$/); return m ? { name: m[1] || undefined, email: m[2] } : { email: String(v).trim() }; };
+async function deliver(m) {
+  if (env("BREVO_API_KEY")) {
+    const r = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
-      headers: { Authorization: `Bearer ${env("RESEND_API_KEY")}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: env("EMAIL_FROM") || `${c.base} <hello@${c.base}>`, to: [to], subject, text, html: emailHtml(title, lines, button) }),
+      headers: { "api-key": env("BREVO_API_KEY"), "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ sender: addr(m.from), to: m.to.map((email) => ({ email })), subject: m.subject, htmlContent: m.html, textContent: m.text,
+        ...(m.reply_to ? { replyTo: addr(m.reply_to) } : {}), ...(m.headers ? { headers: m.headers } : {}) }),
     });
-    if (!r.ok) { console.error("email failed", r.status, await r.text().catch(() => "")); return false; }
-    return true;
-  } catch (e) { console.error("email failed", e.message); return false; }
+    if (!r.ok) console.error("email failed", r.status, await r.text().catch(() => ""));
+    return r.ok;
+  }
+  const r = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${env("RESEND_API_KEY")}`, "Content-Type": "application/json" },
+    body: JSON.stringify(m),
+  });
+  if (!r.ok) console.error("email failed", r.status, await r.text().catch(() => ""));
+  return r.ok;
+}
+export async function sendEmail(to, subject, title, lines, button, opts) {
+  if (!emailEnabled()) return false;
+  try { return await deliver(emailBody(to, subject, title, lines, button, opts)); }
+  catch (e) { console.error("email failed", e.message); return false; }
+}
+// many emails, a few at a time. msgs = [{ to, subject, title, lines, button, opts }]
+export async function sendBatch(msgs) {
+  if (!emailEnabled()) return 0;
+  let sent = 0;
+  for (let i = 0; i < msgs.length; i += 10) {
+    const ok = await Promise.all(msgs.slice(i, i + 10).map((m) => sendEmail(m.to, m.subject, m.title, m.lines, m.button, m.opts)));
+    sent += ok.filter(Boolean).length;
+  }
+  return sent;
 }
 const day = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
@@ -343,6 +376,7 @@ export async function cleanup() {
   }
   await q("delete from password_resets where expires_at < now()");
   await q("delete from email_tokens where expires_at < now()");
+  await q("delete from login_codes where expires_at < now()");
   await q("delete from transfers where expires_at < now()");
   await q("delete from sessions where expires_at < now()");
   await q("delete from auth_attempts where at < now() - interval '1 day'");

@@ -27,6 +27,9 @@ async function route(req, context) {
   const ip = context.ip || req.headers.get("x-nf-client-connection-ip") || "0.0.0.0";
   const c = C.cfg();
 
+  // One-click unsubscribe: mail apps POST a form here, and the token alone decides, so it skips the JSON rule below.
+  if (p[0] === "unsubscribe" && p.length === 1 && (m === "GET" || m === "POST")) return unsubscribe(url.searchParams.get("t"), m);
+
   // Writes must be JSON from our own pages: blocks cross-site form posts.
   let body = {};
   if (m !== "GET" && m !== "HEAD") {
@@ -52,6 +55,8 @@ async function route(req, context) {
   if (m === "POST" && p[0] === "forgot" && p.length === 1) return forgot(body, ip, c);
   if (m === "POST" && p[0] === "reset" && p.length === 1) return reset(body, ip);
   if (m === "POST" && p[0] === "verify" && p.length === 1) return verify(body, ip);
+  if (m === "POST" && p[0] === "login-code" && p.length === 1) return loginCode(body, ip);
+  if (m === "POST" && p[0] === "login-code" && p[1] === "resend" && p.length === 2) return loginCodeResend(body, ip);
 
   if (m === "POST" && p[0] === "report" && p.length === 1) {
     const name = String(body.name || "").trim().toLowerCase().replace(new RegExp(`\\.${c.base.replace(/\./g, "\\.")}$`), "");
@@ -86,7 +91,7 @@ async function route(req, context) {
   }
 
   if (m === "GET" && p[0] === "me")
-    return json({ email: user.email, verified: user.verified, emailOn: C.emailEnabled(), base: c.base, isAdmin, dns: c.dns, currency: c.currency,
+    return json({ email: user.email, verified: user.verified, news: !!user.news, emailOn: C.emailEnabled(), base: c.base, isAdmin, dns: c.dns, currency: c.currency,
       priceDefault: c.priceDefault, priceShort: c.priceShort, shortMax: c.shortMax, payInfo: c.payInfo });
 
   if (m === "POST" && p[0] === "verify-code" && p.length === 1) {
@@ -99,11 +104,15 @@ async function route(req, context) {
     await sendVerify(user.id, user.email, c);
     return json({ ok: true });
   }
+  if (m === "PUT" && p[0] === "me" && p[1] === "news" && p.length === 2) {
+    await q("update users set news_opt_in=$1, news_token=coalesce(news_token,$2) where id=$3", [body.on === true, C.newToken(), user.id]);
+    return json({ ok: true, news: body.on === true });
+  }
   if (p[0] === "transfers") return incoming(m, p, { ...user, isAdmin }, c);
   if (p[0] === "sites") return sites(m, p, body, { ...user, isAdmin }, c);
   if (p[0] === "admin") {
     if (!isAdmin) fail("Not allowed.", 403);
-    return admin(m, p, body);
+    return admin(m, p, body, user, c);
   }
   fail("Not found.", 404);
 }
@@ -118,21 +127,31 @@ async function auth(kind, body, ip) {
 
   let userId;
   if (kind === "register") {
-    const r = await q("insert into users(email, pass) values($1,$2) on conflict (email) do nothing returning id", [email, await C.hashKey(key)]);
+    const r = await q(`insert into users(email, pass, news_opt_in, news_token, last_seen_at) values($1,$2,$3,$4, now())
+      on conflict (email) do nothing returning id`, [email, await C.hashKey(key), body.news === true, C.newToken()]);
     if (!r.length) fail("That email already has an account. Log in instead.", 409);
     userId = r[0].id;
-    // without an email service nobody could ever confirm, so accounts count as confirmed until Resend is set up
+    // without an email service nobody could ever confirm, so accounts count as confirmed until an email service is set up
     if (C.emailEnabled()) await sendVerify(userId, email, C.cfg());
     else await q("update users set email_verified_at=now() where id=$1", [userId]);
   } else {
-    const [u] = await q("select id, pass from users where email=$1", [email]);
+    const [u] = await q("select id, pass, email_verified_at, last_seen_at > now() - interval '3 days' as recent from users where email=$1", [email]);
     if (!u || !(await C.checkKey(key, u.pass))) fail("Wrong email or password.", 401);
     userId = u.id;
+    // away for 3 days or more: prove it's really them with a code sent to their email
+    if (!u.recent && C.emailEnabled()) {
+      const ticket = C.newToken();
+      await q("delete from login_codes where user_id=$1", [userId]);
+      await q("insert into login_codes(ticket_hash, user_id, code_hash, expires_at) values($1,$2,'', now() + interval '15 minutes')", [C.sha256(ticket), userId]);
+      await sendLoginCode(C.sha256(ticket), userId, email);
+      return json({ needCode: true, ticket, email });
+    }
   }
   return startSession(userId);
 }
 
 async function startSession(userId) {
+  await q("update users set last_seen_at=now() where id=$1", [userId]);
   const token = C.newToken();
   await q("insert into sessions(token_hash, user_id, expires_at) values($1,$2, now() + interval '30 days')", [C.sha256(token), userId]);
   return json({ ok: true }, 200, { "Set-Cookie": sessionCookie(token) });
@@ -180,6 +199,57 @@ async function reset(body, ip) {
   await q("delete from password_resets where user_id=$1", [r.user_id]);
   await q("delete from sessions where user_id=$1", [r.user_id]); // log out every other device
   return startSession(r.user_id);
+}
+
+// ---------- login code (after 3 days away) ----------
+async function sendLoginCode(ticketHash, userId, email) {
+  const code = C.newCode(), c = C.cfg();
+  await q("update login_codes set code_hash=$1, tries=0, expires_at=now() + interval '15 minutes' where ticket_hash=$2", [C.sha256(`${userId}:${code}`), ticketHash]);
+  await C.sendEmail(email, `${code} is your ${c.base} login code`, "Your login code",
+    [`Your code is ${code}. Type it on the login page to finish logging in. It works for 15 minutes.`,
+      "We ask for a code when an account hasn't been used for 3 days, to keep your names safe.",
+      "If you didn't try to log in, change your password. Someone may know it."]);
+}
+async function loginCode(body, ip) {
+  const ticket = String(body.ticket || ""), code = String(body.code || "").replace(/\D/g, "");
+  if (!/^[A-Za-z0-9_-]{20,}$/.test(ticket)) fail("Bad request.");
+  if (code.length !== 6) fail("Enter the 6-digit code from the email.");
+  await limit(ip);
+  const [t] = await q("select * from login_codes where ticket_hash=$1 and expires_at > now()", [C.sha256(ticket)]);
+  if (!t || t.tries >= 5) fail("This code has expired or had too many wrong tries. Log in again for a new one.", 400);
+  if (t.code_hash !== C.sha256(`${t.user_id}:${code}`)) {
+    await q("update login_codes set tries=tries+1 where ticket_hash=$1", [t.ticket_hash]);
+    fail(`That code isn't right. ${Math.max(0, 4 - t.tries)} tries left.`);
+  }
+  await q("delete from login_codes where user_id=$1", [t.user_id]);
+  // the code came to their inbox, so the email is theirs
+  await q("update users set email_verified_at=coalesce(email_verified_at, now()) where id=$1", [t.user_id]);
+  return startSession(t.user_id);
+}
+async function loginCodeResend(body, ip) {
+  const ticket = String(body.ticket || "");
+  if (!/^[A-Za-z0-9_-]{20,}$/.test(ticket)) fail("Bad request.");
+  await limit(ip);
+  const [t] = await q("select l.ticket_hash, l.user_id, u.email from login_codes l join users u on u.id=l.user_id where l.ticket_hash=$1", [C.sha256(ticket)]);
+  if (!t) fail("Log in again for a new code.", 400);
+  await sendLoginCode(t.ticket_hash, t.user_id, t.email);
+  return json({ ok: true });
+}
+
+// ---------- unsubscribe (link in every update email) ----------
+async function unsubscribe(t, m) {
+  const c = C.cfg();
+  t = String(t || "");
+  const ok = /^[A-Za-z0-9_-]{20,}$/.test(t) && (await q("update users set news_opt_in=false where news_token=$1 returning id", [t])).length > 0;
+  if (m === "POST") return json({ ok });
+  const msg = ok ? ["You're unsubscribed", `You won't get update emails from ${c.base} any more. Account emails, like login codes and renewal reminders, still arrive.`]
+    : ["This link doesn't work", "It may be old. You can turn email updates off in your dashboard."];
+  return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${msg[0]}</title>
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#F4F6FB;font-family:system-ui,sans-serif;color:#0B1B3A;padding:20px">
+<div style="max-width:440px;background:#fff;border-radius:24px;padding:32px;box-shadow:0 20px 50px -20px rgba(11,27,58,.25)">
+<p style="margin:0;font-weight:700;color:#1236C8">${c.base}</p><h1 style="margin:10px 0 0;font-size:28px">${msg[0]}</h1>
+<p style="color:#4A5873;line-height:1.55">${msg[1]}</p><a href="https://${c.base}/app" style="display:inline-block;margin-top:8px;background:#1236C8;color:#fff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:600">Open my dashboard</a></div>`,
+    { status: ok ? 200 : 400, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }
 
 // ---------- email confirmation ----------
@@ -249,8 +319,14 @@ async function currentUser(req) {
   const tokens = [...(req.headers.get("cookie") || "").matchAll(/(?:^|;\s*)__Host-sid=([A-Za-z0-9_-]{20,})/g)].map((m) => m[1]).slice(0, 3);
   for (const t of tokens) {
     const h = C.sha256(t);
-    const [u] = await q("select u.id, u.email, u.email_verified_at is not null as verified from sessions s join users u on u.id=s.user_id where s.token_hash=$1 and s.expires_at > now()", [h]);
-    if (u) return { ...u, tokenHash: h };
+    const [u] = await q(`select u.id, u.email, u.email_verified_at is not null as verified, u.news_opt_in as news,
+      u.last_seen_at > now() - interval '3 days' as recent, u.last_seen_at < now() - interval '10 minutes' as stale
+      from sessions s join users u on u.id=s.user_id where s.token_hash=$1 and s.expires_at > now()`, [h]);
+    if (!u) continue;
+    // nobody used this account for 3 days: log out, so the next login asks for an email code
+    if (!u.recent && C.emailEnabled()) { await q("delete from sessions where token_hash=$1", [h]); continue; }
+    if (u.stale !== false) await q("update users set last_seen_at=now() where id=$1", [u.id]);
+    return { ...u, tokenHash: h };
   }
   return null;
 }
@@ -455,7 +531,29 @@ async function deleteCf(id) {
 }
 
 // ---------- admin ----------
-async function admin(m, p, b) {
+async function admin(m, p, b, user, c) {
+  // ----- email updates to subscribers -----
+  if (p[1] === "news" && p.length === 2) {
+    if (m === "GET") {
+      const [{ n }] = await q("select count(*)::int as n from users where news_opt_in and email_verified_at is not null");
+      const past = await q("select id, subject, sent_count, sent_at from news_sends order by sent_at desc limit 20");
+      return json({ subscribers: n, emailOn: C.emailEnabled(), past: past.map((x) => ({ ...x, sent_at: ms(x.sent_at) })) });
+    }
+    if (m === "POST") {
+      const subject = String(b.subject || "").trim(), text = String(b.body || "").trim();
+      if (subject.length < 3 || subject.length > 150) fail("Write a subject of 3 to 150 characters.");
+      if (text.length < 10 || text.length > 10000) fail("Write a message of at least 10 characters.");
+      if (!C.emailEnabled()) fail("Email isn't switched on yet. Add BREVO_API_KEY in Netlify first.", 503);
+      const lines = text.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
+      const to = b.test ? await q("select email, news_token from users where id=$1", [user.id])
+        : await q("select email, news_token from users where news_opt_in and email_verified_at is not null order by id");
+      for (const r of to) if (!r.news_token) { r.news_token = C.newToken(); await q("update users set news_token=$1 where email=$2", [r.news_token, r.email]); }
+      const sent = await C.sendBatch(to.map((r) => ({ to: r.email, subject: b.test ? `[Test] ${subject}` : subject, title: subject, lines,
+        opts: { unsub: `https://${c.base}/api/unsubscribe?t=${r.news_token}` } })));
+      if (!b.test) await q("insert into news_sends(subject, body, sent_count) values($1,$2,$3)", [subject, text, sent]);
+      return json({ ok: true, sent, total: to.length });
+    }
+  }
   if (m === "GET" && p[1] === "overview") {
     const sites = await q(`select s.name, s.mode, s.target, s.status, s.expires_at, u.email
       from sites s join users u on u.id=s.user_id order by s.created_at desc limit 1000`);

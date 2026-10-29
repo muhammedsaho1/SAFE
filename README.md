@@ -49,7 +49,8 @@ git push -u origin main
 | `CF_ZONE_ID` | Cloudflare zone ID |
 | `TURNSTILE_SITEKEY` | Turnstile site key |
 | `TURNSTILE_SECRET` | Turnstile secret key |
-| `RESEND_API_KEY` | from Resend (step 4b). Turns on password reset, payment confirmations and renewal reminders |
+| `BREVO_API_KEY` | from Brevo (step 4b). Turns on every email: codes, password reset, payment confirmations, reminders, updates |
+| `EMAIL_FROM` / `EMAIL_REPLY_TO` | optional. Sender, default `safe.gm <no-reply@safe.gm>`, and where replies go |
 | `EMAIL_FROM` | optional, default `safe.gm <hello@safe.gm>` (must be on your verified Resend domain) |
 | `PAY_INFO` | how customers pay, e.g. `Send the amount by Wave to 300 0000, then WhatsApp us the payment note.` |
 | `CURRENCY` | optional, default `USD` (use `GMD` for dalasi) |
@@ -59,10 +60,12 @@ git push -u origin main
 
 3. Deploy. Then Domain management → add `safe.gm`. Netlify gets the HTTPS certificate on its own.
 
-### 4b. Email (Resend + Cloudflare Email Routing)
-1. Sign up at https://resend.com → Domains → Add `safe.gm`. Add the DNS records it shows in Cloudflare (all **DNS only**). The names it uses (`send`, `resend._domainkey`) are already reserved so no customer can take them.
-2. API Keys → create one with "Sending access" → put it in Netlify as `RESEND_API_KEY` and redeploy.
-3. To receive mail at `hello@safe.gm` (used in Terms, Privacy and security.txt): Cloudflare → safe.gm → Email → Email Routing → forward `hello@` to your own inbox.
+### 4b. Email (Brevo, free plan)
+1. Sign up at https://www.brevo.com (free, no card).
+2. Senders, Domains & Dedicated IPs → **Domains → Add a domain** → `safe.gm` → choose to add the records yourself. Add every record it shows in Cloudflare → safe.gm → DNS, all **DNS only** (grey cloud). Press **Authenticate** in Brevo.
+3. **Senders → Add a sender:** name `safe.gm`, email `no-reply@safe.gm`.
+4. SMTP & API → **API Keys → Generate a new API key**. In Netlify add `BREVO_API_KEY` (tick "Contains secret values"), plus `EMAIL_FROM` = `safe.gm <no-reply@safe.gm>` and `EMAIL_REPLY_TO` = your own inbox. Redeploy.
+5. To receive mail at `hello@safe.gm`: Cloudflare → safe.gm → Email → Email Routing → forward `hello@` to your inbox.
 
 ### 5. Worker
 ```bash
@@ -90,8 +93,10 @@ Read `PSL-SUBMISSION.md`. Submit once safe.gm has steady real usage.
 
 ## Customer accounts
 - Every customer signs up with their own email and gets their own dashboard: Domain List, Manage, Advanced DNS and Transfer. They see only their own names. Admins also see the Admin section.
-- **Email confirmation:** new accounts get an email with a 6-digit code and a button. They type the code into the dashboard or press the button. Names can only be reserved once the email is confirmed. Codes last 3 days and stop working after 5 wrong tries. Accounts made before this update count as confirmed. Until `RESEND_API_KEY` is set, emails can't be sent, so new accounts are confirmed automatically.
+- **Email confirmation:** new accounts get an email with a 6-digit code and a button. They type the code into the dashboard or press the button. Names can only be reserved once the email is confirmed. Codes last 3 days and stop working after 5 wrong tries. Accounts made before this update count as confirmed. Until `BREVO_API_KEY` is set, emails can't be sent, so new accounts are confirmed automatically.
 - **Moving a name to a customer:** Manage → Transfer → type their email → Send. They get an email, log in (or sign up) with that email and press Accept. The offer lasts 7 days. Admins can also press **Move to…** in Admin to move a name straight into an existing account. Moving never changes DNS, where the name points or its expiry, so the site stays live.
+- **Login code after 3 days away:** if an account hasn't been used for 3 days, its session ends and the next login emails a 6-digit code (15 minutes, 5 tries) that must be typed on the login page. Needs Brevo; without it, login works as before.
+- **Email updates:** customers can tick "Email me news and updates" at sign-up or flip the switch in their dashboard. Admins write and send updates in **Send an update** (send a test to yourself first). Only confirmed emails get them, and every update has an unsubscribe link plus one-click unsubscribe in mail apps. Needs `db/migrate-login-news.sql`.
 - Needs `db/migrate-accounts.sql` run once in the Neon SQL Editor before uploading the code.
 
 ## What customers get by email

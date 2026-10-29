@@ -310,11 +310,23 @@ input[aria-invalid="true"]{box-shadow:0 0 0 2px var(--flag)}
 }
 .verify{border:2px solid color-mix(in srgb,var(--river) 30%,transparent)}
 .coderow{display:flex;gap:10px;margin-top:14px;align-items:center}.coderow input{flex:1;min-width:0}
-#vcode{font:700 24px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.3em;text-align:center}
+#vcode,#lcode{font:700 24px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.3em;text-align:center}
 .link.inl{padding:0;font-size:inherit}
 .offer{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 0;border-bottom:1px solid var(--line)}
 .offer:last-child{border-bottom:0}.offer b{font:700 18px var(--display)}.offer .actions{margin-top:0}
 @media (prefers-reduced-motion:reduce){#panel>*{animation:none!important}}
+
+/* ===== account + email updates ===== */
+.tick{display:flex;gap:10px;align-items:flex-start;margin-top:16px;font-size:14px;color:var(--ink-2);cursor:pointer}
+.tick input{width:20px;height:20px;margin:1px 0 0;flex:0 0 auto;accent-color:var(--river);padding:0}
+.acct-row{display:flex;justify-content:space-between;align-items:center;gap:18px}
+.switch{flex:0 0 auto;width:54px;height:32px;border:0;border-radius:999px;background:color-mix(in srgb,var(--ink) 18%,transparent);position:relative;cursor:pointer;transition:background .25s}
+.switch span{position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:transform .3s var(--spring)}
+.switch[aria-checked="true"]{background:#13A35A}.switch[aria-checked="true"] span{transform:translateX(22px)}
+.nform{padding:14px 22px 16px}.nform input,.nform textarea{width:100%}.nform .callout{margin:0 0 14px}
+.past-h{font-size:15px;margin-top:22px;color:var(--ink-2)}
+.past{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14.5px;flex-wrap:wrap}
+.past small{color:var(--ink-2)}
 
 /* ===== wider, richer desktop ===== */
 .stats{grid-template-columns:repeat(4,1fr)}
@@ -454,6 +466,7 @@ function renderAuth(){
     <div id="auth-ts" class="field"></div>
     <div class="actions"><button class="btn" data-act="login">Log in</button><button class="btn ghost" data-act="register">Create account</button></div>
     <p id="msg" class="help err" role="alert"></p>
+    <label class="tick"><input type="checkbox" id="news-in"><span>Email me news and updates from ${esc(BASE)}. You can unsubscribe any time.</span></label>
     <p class="help" style="margin-top:18px">By creating an account you agree to the <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.</p>
   </div></section></div>`;
   mountTurnstile("#auth-ts");
@@ -483,9 +496,22 @@ async function auth(kind){
   say("Working…",true);
   try{
     const key=DEMO?"0".repeat(64):await deriveKey(email,pw);
-    await api("/"+kind,"POST",{email,key,ts:tsToken()});
+    const r=await api("/"+kind,"POST",{email,key,ts:tsToken(),news:kind==="register"&&!!$("#news-in")?.checked});
+    if(r.needCode)return renderLoginCode(r.ticket,r.email);
     init();
   }catch(e){say(e.message);window.turnstile&&turnstile.reset()}
+}
+// shown when the account hasn't been used for 3 days: we email a code and they type it here
+function renderLoginCode(ticket,email){
+  $("#app").innerHTML=authShell("Welcome back.","It's been a few days, so we sent a code to your email to make sure it's you.",`
+    <h2>Check your email</h2>
+    <p class="muted" style="margin-top:6px">We sent a 6-digit code to <b>${esc(email)}</b>. It works for 15 minutes.</p>
+    <div class="field"><label class="l" for="lcode">Login code</label>
+      <input id="lcode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456"></div>
+    <div class="actions"><button class="btn" data-act="lc-go" data-t="${esc(ticket)}">Log in</button><button class="btn ghost" data-act="lc-resend" data-t="${esc(ticket)}">Send a new code</button></div>
+    <p id="msg" class="help err" role="alert"></p>
+    <p class="help" style="margin-top:14px">Not there? Check your spam folder. <a href="#" data-act="back-login">Back to log in</a></p>`);
+  const i=$("#lcode");i.focus();i.addEventListener("keydown",e=>{if(e.key==="Enter")act("lc-go",$('[data-act="lc-go"]'))});
 }
 const tsToken=()=>document.querySelector("[name=cf-turnstile-response]")?.value||"";
 function mountTurnstile(sel){
@@ -569,7 +595,10 @@ async function renderDash(){
     </div>`).join("")}`
     :`<div class="empty"><b>No names yet</b>Type a name above to claim your first one.</div>`}
   </section>
-  <div id="admin"></div>
+  <section class="box acct"><div class="acct-row"><div><h2>Email updates</h2>
+    <p class="help">News, new features and offers from ${esc(BASE)}, sent now and then to <b>${esc(ME.email)}</b>. Account emails like login codes and renewal reminders always arrive.</p></div>
+    <button class="switch" role="switch" aria-checked="${!!ME.news}" data-act="news-toggle" aria-label="Email updates"><span></span></button></div></section>
+  <div id="admin"></div><div id="news"></div>
   ${FOOT}
   </div>`;
   const nn=$("#nn");let t;
@@ -577,7 +606,7 @@ async function renderDash(){
   nn.addEventListener("keydown",e=>{if(e.key==="Enter")act("reserve")});
   $("#dl-q")?.addEventListener("input",e=>{const v=e.target.value.trim().toLowerCase();document.querySelectorAll(".dl-row").forEach(r=>r.hidden=!!v&&!r.dataset.name.includes(v))});
   if(pre)checkName(pre);
-  if(ME.isAdmin)loadAdmin();
+  if(ME.isAdmin){loadAdmin();loadNews()}
 }
 
 async function checkName(v){
@@ -834,6 +863,21 @@ function renderReport(){
 }
 
 // ---------- admin ----------
+let NEWS={subscribers:0};
+async function loadNews(){
+  const d=await api("/admin/news");NEWS=d;
+  const box=$("#news");if(!box)return;
+  box.innerHTML=`<section class="adm news"><div class="adm-h"><div><h2>Send an update</h2>
+    <p class="help">Goes to <b>${d.subscribers}</b> subscriber${d.subscribers===1?"":"s"} with a confirmed email. Every email has an unsubscribe link.</p></div></div>
+    <div class="nform">
+      ${d.emailOn?"":`<div class="callout wait">Email isn't switched on yet. Add <b>BREVO_API_KEY</b> in Netlify to send updates.</div>`}
+      <label class="l" for="n-sub">Subject</label><input id="n-sub" maxlength="150" placeholder="New: point your name at any Netlify project" autocomplete="off">
+      <label class="l" for="n-body" style="margin-top:12px">Message</label><textarea id="n-body" rows="6" maxlength="10000" placeholder="Leave an empty line between paragraphs."></textarea>
+      <div class="actions"><button class="btn ghost" data-act="n-test">Send a test to me</button><button class="btn" data-act="n-send" ${d.subscribers?"":"disabled"}>Send to ${d.subscribers}</button></div>
+      <p id="n-msg" class="help err" role="alert"></p>
+      ${d.past.length?`<h3 class="past-h">Sent before</h3>${d.past.map(x=>`<div class="past"><span>${esc(x.subject)}</span><small>${fmt(x.sent_at)} · ${x.sent_count} sent</small></div>`).join("")}`:""}
+    </div></section>`;
+}
 let ADM={sites:[],reports:[],f:"all",q:""};
 async function loadAdmin(){
   const d=await api("/admin/overview");
@@ -908,6 +952,27 @@ async function act(a,b){
     }
 
     // --- manage page ---
+    if(a==="lc-go"){
+      const m=$("#msg");m.className="help muted";m.textContent="Checking…";
+      try{await api("/login-code","POST",{ticket:b.dataset.t,code:$("#lcode").value});toast("Welcome back");return init()}
+      catch(e){m.className="help err";m.textContent=e.message}return;
+    }
+    if(a==="lc-resend"){
+      const m=$("#msg");try{await api("/login-code/resend","POST",{ticket:b.dataset.t});m.className="help muted";m.textContent="A new code is on its way. Only the newest one works."}
+      catch(e){m.className="help err";m.textContent=e.message}return;
+    }
+    if(a==="news-toggle"){
+      const on=b.getAttribute("aria-checked")!=="true";
+      await api("/me/news","PUT",{on});ME.news=on;b.setAttribute("aria-checked",on);
+      return toast(on?"You're subscribed to email updates":"Email updates turned off");
+    }
+    if(a==="n-send"||a==="n-test"){
+      const subject=$("#n-sub").value.trim(),body=$("#n-body").value.trim(),m=$("#n-msg"),test=a==="n-test";
+      if(!test&&!(await ask({title:"Send to "+NEWS.subscribers+" subscriber"+(NEWS.subscribers===1?"":"s")+"?",text:"“"+subject+"” goes out now and can't be taken back. Send a test to yourself first if you haven't.",ok:"Send now"})))return;
+      try{const r=await api("/admin/news","POST",{subject,body,test});m.className="help muted";m.textContent="";
+        toast(test?"Test sent to "+ME.email:"Sent to "+r.sent+" subscriber"+(r.sent===1?"":"s"));if(!test){$("#n-sub").value="";$("#n-body").value="";loadNews()}}
+      catch(e){m.className="help err";m.textContent=e.message}return;
+    }
     if(a==="v-code"){
       const m=$("#vmsg");
       try{await api("/verify-code","POST",{code:$("#vcode").value});ME.verified=true;toast("Email confirmed. Thank you!");return renderDash()}
@@ -1045,11 +1110,16 @@ const demoRoute=(p,m,b)=>{
   const sub=p.split("/").filter(Boolean);
   const nsOf=n=>(demoDb.recs[n]||[]).filter(isApexNs).map(r=>r.value);
   if(p==="/transfers")return demoDb.offers;
+  if(p==="/me/news"){demoDb.news=b.on;return{ok:true,news:b.on}}
+  if(p==="/admin/news"&&m==="GET")return{subscribers:42,emailOn:true,past:[{id:1,subject:"Custom DNS is here",sent_count:39,sent_at:Date.now()-9*DAY}]};
+  if(p==="/admin/news"){if(String(b.subject).length<3)throw new Error("Write a subject of 3 to 150 characters.");if(String(b.body).length<10)throw new Error("Write a message of at least 10 characters.");return{ok:true,sent:b.test?1:42}}
+  if(p==="/login-code"){if(String(b.code).replace(/\D/g,"")!=="123456")throw new Error("That code isn't right. 4 tries left.");demoDb.away=false;return{ok:true}}
+  if(p==="/login-code/resend")return{ok:true};
   if(sub[0]==="transfers"){const i=demoDb.offers.findIndex(o=>o.site===sub[1]);const o=demoDb.offers.splice(i,1)[0];
     if(sub[2]==="accept")demoDb.sites.push({name:o.site,mode:"proxy",title:o.site,content:"",target:"https://fatou-cakes.netlify.app/",status:"active",expires_at:Date.now()+200*DAY,created_at:Date.now()-100*DAY});return{ok:true}}
   if(p==="/verify-code"){if(String(b.code).replace(/\D/g,"")!=="123456")throw new Error("That code isn't right. 4 tries left.");demoDb.verified=true;return{ok:true}}
   if(sub[0]==="sites"&&sub[2]==="transfer"){const s=demoDb.sites.find(x=>x.name===sub[1]);s.transfer=m==="DELETE"?null:b.email.toLowerCase();return{ok:true,emailed:true}}
-  if(p==="/me")return{verified:demoDb.verified,emailOn:true,email:"amina@example.com",base:"safe.gm",isAdmin:true,dns:true,currency:"USD",priceDefault:10,priceShort:50,shortMax:4,payInfo:"Send the amount by mobile money, then message us the payment note."};
+  if(p==="/me")return{news:!!demoDb.news,verified:demoDb.verified,emailOn:true,email:"amina@example.com",base:"safe.gm",isAdmin:true,dns:true,currency:"USD",priceDefault:10,priceShort:50,shortMax:4,payInfo:"Send the amount by mobile money, then message us the payment note."};
   if(p==="/sites"&&m==="GET")return demoDb.sites.map(s=>({...s,price:s.name.length<=4?50:10,custom:nsOf(s.name).length>0}));
   if(p==="/sites"&&m==="POST"){demoDb.sites.push({name:b.name,mode:"page",title:b.name,content:b.content,target:null,status:"active",expires_at:null,created_at:Date.now()});return{ok:true}}
   if(sub[0]==="available")return{available:!["amina","shop","kora","alice"].includes(sub[1])};

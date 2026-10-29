@@ -6,7 +6,7 @@ import { PGlite } from "@electric-sql/pglite";
 
 const db = new PGlite();
 globalThis.__SAFE_Q__ = async (t, p) => (await db.query(t, p)).rows;
-globalThis.__SAFE_ENV__ = { BASE_DOMAIN: "safe.gm", ADMIN_EMAILS: "boss@safe.gm", CF_API_TOKEN: "t", CF_ZONE_ID: "zone", PAY_INFO: "Pay by mobile money.", RESEND_API_KEY: "re_test" };
+globalThis.__SAFE_ENV__ = { BASE_DOMAIN: "safe.gm", ADMIN_EMAILS: "boss@safe.gm", CF_API_TOKEN: "t", CF_ZONE_ID: "zone", PAY_INFO: "Pay by mobile money.", BREVO_API_KEY: "xkeysib-test" };
 const sent = [];
 
 // fake Cloudflare DNS
@@ -14,7 +14,12 @@ const cfRecords = new Map(); let cfNext = 1; let cfFailNext = false;
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, init = {}) => {
   const u = String(url);
-  if (u.startsWith("https://api.resend.com/")) { sent.push(JSON.parse(init.body)); return Response.json({ id: "em_" + sent.length }); }
+  if (u.startsWith("https://api.brevo.com/")) {
+    assert.equal(init.headers["api-key"], "xkeysib-test");
+    const b = JSON.parse(init.body); // shaped back into the fields the tests read
+    sent.push({ to: b.to.map((x) => x.email), subject: b.subject, text: b.textContent, html: b.htmlContent, headers: b.headers, from: b.sender, reply_to: b.replyTo });
+    return Response.json({ messageId: "<m" + sent.length + ">" }, { status: 201 });
+  }
   if (!u.startsWith("https://api.cloudflare.com/")) return realFetch(url, init);
   const id = u.split("/dns_records/")[1];
   if (init.method === "POST") {
@@ -354,6 +359,60 @@ test("moving a name to another account keeps it live and its DNS untouched", asy
   await call("DELETE", "/me", { confirm: "dave@x.com" }, dave);
 });
 
+test("away for 3 days: login asks for an email code; idle sessions log out", async () => {
+  const gus = (await call("POST", "/register", { email: "gus@x.com", key: KEY, news: true })).cookie;
+  await confirm("gus@x.com");
+  assert.equal((await call("GET", "/me", undefined, gus)).d.news, true);
+  // used recently: plain login
+  assert.equal((await call("POST", "/login", { email: "gus@x.com", key: KEY })).d.ok, true);
+  // 4 days later the old session no longer works
+  await db.query("update users set last_seen_at = now() - interval '4 days' where email='gus@x.com'");
+  assert.equal((await call("GET", "/me", undefined, gus)).status, 401);
+  // and login wants a code
+  const l = await call("POST", "/login", { email: "gus@x.com", key: KEY });
+  assert.equal(l.d.needCode, true); assert.equal(l.cookie, "");
+  const code = () => [...sent].reverse().find((m) => m.to[0] === "gus@x.com" && /login code/.test(m.subject)).subject.slice(0, 6);
+  const first = code();
+  assert.equal((await call("POST", "/login", { email: "gus@x.com", key: KEY2 })).status, 401); // wrong password never gets a code
+  assert.equal((await call("POST", "/login-code", { ticket: l.d.ticket, code: first === "000000" ? "111111" : "000000" })).status, 400);
+  assert.equal((await call("POST", "/login-code/resend", { ticket: l.d.ticket })).status, 200);
+  const second = code();
+  const ok = await call("POST", "/login-code", { ticket: l.d.ticket, code: second });
+  assert.equal(ok.status, 200); assert.match(ok.cookie, /^__Host-sid=/);
+  assert.equal((await call("GET", "/me", undefined, ok.cookie)).status, 200);
+  assert.equal((await call("POST", "/login-code", { ticket: l.d.ticket, code: second })).status, 400); // used up
+  await call("DELETE", "/me", { confirm: "gus@x.com" }, ok.cookie);
+});
+
+test("email updates: subscribe, admin sends, one-click unsubscribe", async () => {
+  const hal = (await call("POST", "/register", { email: "hal@x.com", key: KEY })).cookie;
+  await confirm("hal@x.com");
+  assert.equal((await call("GET", "/me", undefined, hal)).d.news, false); // off unless they tick it
+  assert.equal((await call("PUT", "/me/news", { on: true }, hal)).d.news, true);
+  assert.equal((await call("GET", "/admin/news", undefined, hal)).status, 403);
+  const before = (await call("GET", "/admin/news", undefined, boss)).d.subscribers;
+  assert.ok(before >= 1);
+  assert.equal((await call("POST", "/admin/news", { subject: "Hi", body: "short" }, boss)).status, 400);
+  let mark = sent.length;
+  const t = await call("POST", "/admin/news", { subject: "New: name servers", body: "You can now use custom DNS.\n\nOpen Manage to try it.", test: true }, boss);
+  assert.equal(t.d.sent, 1); assert.equal(sent[mark].to[0], "boss@safe.gm"); assert.match(sent[mark].subject, /^\[Test\]/);
+  mark = sent.length;
+  const r = await call("POST", "/admin/news", { subject: "New: name servers", body: "You can now use custom DNS.\n\nOpen Manage to try it." }, boss);
+  assert.equal(r.d.sent, before);
+  const mine = sent.slice(mark).find((m) => m.to[0] === "hal@x.com");
+  assert.match(mine.html, /Unsubscribe/); assert.ok(mine.headers["List-Unsubscribe"]);
+  const link = mine.text.match(/Unsubscribe: (\S+)/)[1];
+  assert.equal((await call("GET", "/admin/news", undefined, boss)).d.past[0].subject, "New: name servers");
+  // one-click unsubscribe from the mail app (form POST, not JSON)
+  const u = new URL(link);
+  const res = await api(new Request("https://safe.gm" + u.pathname + u.search, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: "List-Unsubscribe=One-Click" }), {});
+  assert.equal(res.status, 200);
+  assert.equal((await call("GET", "/me", undefined, hal)).d.news, false);
+  const page = await api(new Request("https://safe.gm/api/unsubscribe?t=" + "x".repeat(30)), {});
+  assert.equal(page.status, 400); assert.match(await page.text(), /doesn't work/);
+  await call("DELETE", "/me", { confirm: "hal@x.com" }, hal);
+});
+
 test("reports and admin overview", async () => {
   assert.equal((await call("POST", "/report", { name: "nobody", reason: "scam page here" })).status, 404);
   assert.equal((await call("POST", "/report", { name: "alice.safe.gm", reason: "fake bank login" })).status, 200);
@@ -446,5 +505,5 @@ test("delete account removes everything", async () => {
 });
 
 test("names used by the email provider are reserved", async () => {
-  for (const n of ["send", "resend", "bounce", "terms"]) assert.equal((await call("GET", "/available/" + n)).d.available, false);
+  for (const n of ["send", "resend", "bounce", "terms", "em", "brevo"]) assert.equal((await call("GET", "/available/" + n)).d.available, false);
 });
