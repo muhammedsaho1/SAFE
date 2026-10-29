@@ -98,6 +98,9 @@ Read `PSL-SUBMISSION.md`. Submit once safe.gm has steady real usage.
 Customers reserve a name (held 72 hours), pay you using `PAY_INFO`, and you press **Paid +1 year** in Admin. No card processor is needed.
 
 ## Rules the system enforces
+- **Customer dashboard (like Namecheap):** `/app` shows a Domain List with a **Manage** button on every name. Manage has two tabs. **Domain** shows status and expiry, **Point to my project** (customers can type just their Netlify project name, like `my-shop`, and it becomes `https://my-shop.netlify.app`), **Nameservers** (`safe.gm DNS` or `Custom DNS` with 2 to 8 nameservers) and Delete. **Advanced DNS** lists host records (Type, Host, Value, TTL) with edit, delete and **Add new record**.
+- Customers can add A, AAAA, CNAME, MX, TXT, NS, SRV and CAA records, each with a TTL (Automatic, 1 min to 1 day). A name that has NS records can't have other records at the same name. `www.<name>.safe.gm` redirects to `<name>.safe.gm`.
+- **Custom DNS works like Namecheap:** switching a name to custom nameservers keeps its host records saved but takes them out of Cloudflare. Switching back to safe.gm DNS puts them all back live. Customers don't have to delete anything. Netlify DNS can be the target (Add custom domain → their name → Options → Set up Netlify DNS → copy the 4 nameservers). Cloudflare only allows a subdomain as its own zone on Enterprise plans. Databases made before NS, SRV and CAA existed need `db/migrate-record-types.sql` run once in the Neon SQL Editor.
 - Names that copy banks, wallets, telecoms, government or big brands are blocked (`netlify/lib/core.mjs`).
 - Unpaid reservations are released after 72 hours. Expired names go offline, then are freed after 30 days.
 - Suspended names show a "suspended" page and lose their DNS records until restored.
@@ -113,4 +116,4 @@ npm test
 ```
 Runs the API against an in-memory Postgres with a fake Cloudflare, and the Worker against fake sites.
 
-Preview the dashboard without a server: open `/app#demo`.
+Preview the dashboard without a server: open `/app#demo` (sample names, Manage pages and DNS records, nothing is saved).

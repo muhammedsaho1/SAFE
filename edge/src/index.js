@@ -27,6 +27,10 @@ export async function handle(req, env, ctx, deps = {}) {
     new Response(body, { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": cache, ...SEC,
       "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; font-src https://${base}; img-src https://${base} data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` } });
 
+  // www.alice.safe.gm is just another way to type alice.safe.gm
+  const www = name.match(/^www\.([a-z0-9-]{1,30})$/);
+  if (www) return Response.redirect(`https://${www[1]}.${base}${url.pathname}${url.search}`, 302);
+
   if (name.includes(".") || !/^[a-z0-9-]{1,30}$/.test(name)) return html(infoPage({ base, name, kind: "notfound" }), 404);
 
   let site;

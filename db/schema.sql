@@ -34,13 +34,22 @@ create table if not exists records (
   id          serial primary key,
   site        text not null references sites(name) on delete cascade,
   host        text not null,                 -- '@' or a sub-name like 'blog' or '_dmarc'
-  type        text not null check (type in ('A','AAAA','CNAME','MX','TXT')),
+  type        text not null check (type in ('A','AAAA','CNAME','MX','TXT','NS','SRV','CAA')),
   value       text not null,                 -- MX is stored as "10 mail.example.com"
   ttl         int  not null default 300,
   cf_id       text,                          -- set while the record is live in Cloudflare
   created_at  timestamptz not null default now()
 );
 create index if not exists records_site on records(site);
+
+-- Databases made before NS, SRV and CAA existed: widen the allowed record types. Safe to run again.
+do $$ declare c text; begin
+  for c in select conname from pg_constraint
+    where conrelid = 'records'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%CNAME%' loop
+    execute format('alter table records drop constraint %I', c);
+  end loop;
+  alter table records add constraint records_type_check check (type in ('A','AAAA','CNAME','MX','TXT','NS','SRV','CAA'));
+end $$;
 
 create table if not exists reports (
   id          serial primary key,

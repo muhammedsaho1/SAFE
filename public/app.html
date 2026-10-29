@@ -66,6 +66,9 @@ label.l{display:block;font-weight:600;font-size:14px;margin-bottom:5px}
 .rec button{border:0;background:transparent;color:var(--flag);font-size:20px;line-height:1;cursor:pointer;padding:4px 8px;border-radius:6px}
 .addrec{display:grid;grid-template-columns:110px 1fr;gap:8px;margin-top:14px}
 .addrec .full{grid-column:1/-1}
+.nsbox{display:grid;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.nsbox h4{margin:0;font-size:15px}
+.nsbox .help{margin:0}
 select{font:inherit;color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:var(--radius-s);padding:11px 10px;width:100%}
 .empty{margin-top:16px;border:2px dashed var(--line);border-radius:20px;padding:30px 20px;text-align:center;color:var(--ink-2)}
 .empty b{display:block;font:700 22px var(--display);color:var(--ink);margin-bottom:6px}
@@ -197,6 +200,97 @@ input[aria-invalid="true"]{box-shadow:0 0 0 2px var(--flag)}
   .actions .btn{flex:1 1 auto}
 }
 @media (prefers-reduced-motion:reduce){.shell>*,.auth .card,.dns[open]>div{animation:none!important}}
+
+/* ===== Domain List (Namecheap-style) ===== */
+.dl{margin-top:22px;background:var(--surface);border-radius:26px;box-shadow:var(--shadow-1);padding:6px 0 4px;overflow:hidden}
+.dl-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px 10px;flex-wrap:wrap}
+.dl-bar h2{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.dl-bar input{max-width:240px;padding:10px 14px}
+.dl-head,.dl-row{display:grid;grid-template-columns:minmax(0,1.4fr) 168px 120px minmax(0,1.6fr) 100px;gap:12px;align-items:center;padding:0 20px}
+.dl-head{font-size:12.5px;font-weight:700;color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em;padding-top:8px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.dl-row{min-height:68px;border-bottom:1px solid var(--line);font-size:15px;transition:background .2s}
+.dl-row:last-child{border-bottom:0}
+.dl-row:hover{background:color-mix(in srgb,var(--river) 4%,transparent)}
+.dl-name{font:700 18px/1.2 var(--display);letter-spacing:-.02em;word-break:break-all}
+.dl-name a{color:var(--ink);text-decoration:none}.dl-name a:hover{text-decoration:underline}
+.dl-name i,.mname i{font-style:normal;color:var(--ink-2);font-weight:600}
+.dl-row small{display:none}
+.dl-pt{color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dl-go{text-align:right}
+.btn.manage{min-width:92px}
+.pill{white-space:nowrap}
+@media (max-width:720px){
+  .dl-head{display:none}
+  .dl-row{grid-template-columns:1fr auto;grid-template-areas:"n s" "e g" "p g";gap:4px 12px;padding:16px 18px}
+  .dl-name{grid-area:n}.dl-st{grid-area:s;justify-self:end}.dl-exp{grid-area:e;font-size:14px}.dl-pt{grid-area:p;font-size:14px}.dl-go{grid-area:g;align-self:center}
+  .dl-row small{display:inline;color:var(--ink-2);font-size:13px;margin-right:6px}
+  .dl-bar input{max-width:none;flex:1 1 100%}
+}
+
+/* ===== Manage page ===== */
+.crumb{margin-top:18px;font-size:15px;font-weight:600}
+.crumb a{color:var(--river);text-decoration:none}.crumb a:hover{text-decoration:underline}
+.mh h1.page{margin-top:8px;word-break:break-all}
+.mh .summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.mh .open{color:var(--river);font-weight:600;text-decoration:none;font-size:15px}
+.tabs{display:flex;gap:4px;margin-top:22px;border-bottom:1.5px solid var(--line);position:sticky;top:57px;z-index:15;background:var(--paper)}
+.tabs button{border:0;background:transparent;font:700 16px var(--body);color:var(--ink-2);padding:14px 16px 12px;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1.5px;transition:color .2s,border-color .25s var(--ease-out)}
+.tabs button[aria-selected="true"]{color:var(--river);border-bottom-color:var(--river)}
+.tabs button:hover{color:var(--ink)}
+#panel>*{animation:rise .35s var(--ease-out) both}
+.box{background:var(--surface);border-radius:24px;box-shadow:var(--shadow-1);padding:22px;margin-top:16px}
+.box h2{font-size:20px;font-weight:800;letter-spacing:-.02em}
+.box>.help:first-of-type{margin-top:4px}
+.box-h{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.kv{display:grid;grid-template-columns:140px 1fr;gap:12px 16px;margin:16px 0 0;font-size:15px}
+.kv dt{color:var(--ink-2);font-weight:600}.kv dd{margin:0;font-weight:600}
+.callout.info{background:var(--river-soft);color:var(--ink);margin-top:16px}
+.dz h2{color:var(--flag)}
+
+.nsrow{display:flex;gap:10px;margin-top:14px;align-items:center}
+.nsrow select{flex:1;font-weight:600}
+.btn.ok-btn{background:#13A35A;color:#fff;width:48px;height:48px;padding:0;border-radius:14px;font-size:20px;box-shadow:0 6px 14px -6px rgba(19,163,90,.7)!important;flex:0 0 auto}
+.btn.ok-btn:disabled,.nsrow select:disabled{opacity:.5;cursor:not-allowed}
+.nslist{display:grid;gap:8px;margin-top:12px}
+.nsi{display:flex;gap:8px;align-items:center}.nsi input{flex:1}
+.x{border:0;background:transparent;color:var(--flag);font-size:24px;line-height:1;cursor:pointer;padding:6px 10px;border-radius:8px}
+.x:hover{background:var(--flag-soft)}
+.link{border:0;background:transparent;color:var(--river);font:700 15px var(--body);cursor:pointer;padding:8px 0;justify-self:start}
+.link:hover{text-decoration:underline}
+
+/* host records table */
+.ht{margin-top:14px}
+.hh,.hr{display:grid;grid-template-columns:96px minmax(80px,1fr) minmax(0,2.2fr) 110px 92px;gap:10px;align-items:center}
+.hh{font-size:12.5px;font-weight:700;color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em;padding:0 0 10px;border-bottom:1px solid var(--line)}
+.hr{padding:12px 0;border-bottom:1px solid var(--line);font-size:14.5px}
+.hr .t{background:var(--river-soft);color:var(--river);border-radius:8px;padding:3px 10px;font-weight:700;font-size:12.5px;display:inline-block}
+.hr .c-host{font-weight:700;word-break:break-all}
+.hr .c-val{word-break:break-all;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px}
+.hr .c-ttl{color:var(--ink-2)}
+.hr .c-act{display:flex;justify-content:flex-end;gap:2px}
+.hr.off{opacity:.55}
+.hr.off .t{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink-2)}
+.hr.edit{background:color-mix(in srgb,var(--river) 5%,transparent);margin:0 -12px;padding:12px;border-radius:14px;border-bottom:0}
+.hr.edit input,.hr.edit select{padding:10px;font-size:15px;min-width:0}
+.hr.edit .help{grid-column:1/-1;margin:0}.hr.edit .help:empty{display:none}
+.ic{border:0;background:transparent;color:var(--ink-2);cursor:pointer;width:38px;height:38px;border-radius:10px;display:inline-grid;place-items:center;font-size:17px;font-weight:700}
+.ic:hover{background:var(--river-soft);color:var(--river)}
+.ic.del:hover{background:var(--flag-soft);color:var(--flag)}
+.ic.ok{background:#13A35A;color:#fff}.ic.ok:hover{background:#0F8A4B;color:#fff}
+.none{padding:22px 0 8px;color:var(--ink-2);text-align:center}
+@media (max-width:720px){
+  .kv{grid-template-columns:110px 1fr}
+  .hh{display:none}
+  .hr{grid-template-columns:auto 1fr auto;grid-template-areas:"t h a" "v v v" "l l l";gap:6px 10px}
+  .hr .c-type{grid-area:t}.hr .c-host{grid-area:h}.hr .c-val{grid-area:v}.hr .c-ttl{grid-area:l;font-size:13px}.hr .c-act{grid-area:a}
+  .hr .c-ttl::before{content:"TTL ";font-weight:700}
+  .hr.edit{grid-template-columns:1fr 1fr;grid-template-areas:"ty ho" "va va" "tt ac" "er er";margin:0 -10px;padding:12px 10px}
+  .hr.edit #r-type{grid-area:ty}.hr.edit #r-host{grid-area:ho}.hr.edit #r-value{grid-area:va}.hr.edit #r-ttl{grid-area:tt}
+  .hr.edit .c-act{grid-area:ac;justify-content:stretch;gap:6px}.hr.edit .c-act .ic{flex:1;height:44px}.hr.edit .help{grid-area:er}
+  .tabs{top:53px}
+  .box{padding:18px;border-radius:22px}
+}
+@media (prefers-reduced-motion:reduce){#panel>*{animation:none!important}}
 </style>
 </head>
 <body>
@@ -236,7 +330,8 @@ async function init(){
   }
   if(location.hash.startsWith("#report"))return renderReport();
   if(location.hash.startsWith("#reset="))return renderReset();
-  try{ME=await api("/me");await renderDash()}catch{renderAuth()}
+  try{ME=await api("/me")}catch{return renderAuth()}
+  try{await route()}catch(e){if(location.hash.startsWith("#manage=")){history.replaceState(null,"",location.pathname);toast(e.message);return renderDash()}throw e}
 }
 
 // ---------- sign in ----------
@@ -302,7 +397,8 @@ function mountTurnstile(sel){
   s.src="https://challenges.cloudflare.com/turnstile/v0/api.js";s.async=true;s.onload=go;document.head.appendChild(s);
 }
 
-// ---------- dashboard ----------
+
+// ---------- dashboard: domain list ----------
 const isLive=s=>s.expires_at&&s.expires_at>Date.now()&&s.status!=="suspended";
 function pill(s){
   if(s.status==="suspended")return '<span class="pill bad">Suspended</span>';
@@ -311,16 +407,29 @@ function pill(s){
   return '<span class="pill ok">Active</span>';
 }
 function money(n){return esc(ME.currency)+" "+n}
+const hostOf=t=>{try{return new URL(t).host}catch{return t||""}};
+function pointsTo(s){
+  if(s.custom)return "Custom DNS";
+  if(s.mode==="page")return "Simple page";
+  return (s.mode==="proxy"?"Shows ":"Sends to ")+esc(hostOf(s.target));
+}
+const TOP=()=>`<div class="top"><a class="logo" href="#" data-act="back-list">${LOGO}<span>${esc(BASE)}</span></a>
+  <div class="who"><span>${esc(ME.email)}</span><button class="btn ghost small" data-act="logout">Log out</button></div></div>`;
+const FOOT=`<div class="foot"><span>Need help or want to report a page?</span><span><a href="#report" data-act="report">Report abuse</a> &nbsp;&middot;&nbsp; <a href="/terms">Terms</a> &nbsp;&middot;&nbsp; <a href="/privacy">Privacy</a> &nbsp;&middot;&nbsp; <a href="#" data-act="del-account" style="color:var(--flag)">Delete account</a></span></div>`;
+
+async function route(){
+  const m=location.hash.match(/^#manage=([a-z0-9-]+)(?:\/(dns))?/);
+  if(m)return renderManage(m[1],m[2]==="dns"?"dns":"domain");
+  return renderDash();
+}
 
 async function renderDash(){
   const sites=await api("/sites");
   const live=sites.filter(isLive).length,waiting=sites.filter(s=>!s.expires_at).length;
   const soon=sites.filter(s=>isLive(s)&&s.expires_at-Date.now()<30*864e5).length;
   const pre=(location.hash.match(/^#claim=([a-z0-9-]+)/)||[])[1]||"";
-  $("#app").innerHTML=`<div class="shell">
-  <div class="top"><a class="logo" href="/">${LOGO}<span>${esc(BASE)}</span></a>
-    <div class="who"><span>${esc(ME.email)}</span><button class="btn ghost small" data-act="logout">Log out</button></div></div>
-  <h1 class="page">Your names</h1>
+  $("#app").innerHTML=`<div class="shell">${TOP()}
+  <h1 class="page">Domain List</h1>
   <p class="summary">${sites.length} of ${ME.max} names in use.</p>
   <div class="stats"><div class="stat"><b>${live}</b><span>Live</span></div><div class="stat"><b>${waiting}</b><span>Waiting for payment</span></div><div class="stat"><b>${soon}</b><span>Renew within 30 days</span></div></div>
 
@@ -333,51 +442,27 @@ async function renderDash(){
     <div class="st" id="nst" aria-live="polite"></div>
   </section>
 
-  <div id="list">${sites.map(card).join("")||`<div class="empty"><b>No names yet</b>Type a name above to reserve your first one.</div>`}</div>
+  <section class="dl">
+    <div class="dl-bar"><h2>Your names</h2>${sites.length>3?`<input id="dl-q" type="search" placeholder="Search names" aria-label="Search your names" autocapitalize="none">`:""}</div>
+    ${sites.length?`<div class="dl-head" aria-hidden="true"><span>Domain</span><span>Status</span><span>Expires</span><span>Points to</span><span></span></div>
+    ${sites.map(s=>`<div class="dl-row" data-name="${esc(s.name)}">
+      <span class="dl-name">${isLive(s)?`<a href="https://${esc(s.name)}.${esc(BASE)}" target="_blank" rel="noopener">${esc(s.name)}<i>.${esc(BASE)}</i></a>`:`${esc(s.name)}<i>.${esc(BASE)}</i>`}</span>
+      <span class="dl-st">${pill(s)}</span>
+      <span class="dl-exp">${s.expires_at?`<small>Expires</small>${fmt(s.expires_at)}`:`<small>Expires</small>Not paid yet`}</span>
+      <span class="dl-pt"><small>Points to</small>${pointsTo(s)}</span>
+      <span class="dl-go"><button class="btn small manage" data-act="manage" data-name="${esc(s.name)}">Manage</button></span>
+    </div>`).join("")}`
+    :`<div class="empty"><b>No names yet</b>Type a name above to reserve your first one.</div>`}
+  </section>
   <div id="admin"></div>
-  <div class="foot"><span>Need help or want to report a page?</span><span><a href="#report" data-act="report">Report abuse</a> &nbsp;&middot;&nbsp; <a href="/terms">Terms</a> &nbsp;&middot;&nbsp; <a href="/privacy">Privacy</a> &nbsp;&middot;&nbsp; <a href="#" data-act="del-account" style="color:var(--flag)">Delete account</a></span></div>
+  ${FOOT}
   </div>`;
   const nn=$("#nn");let t;
   nn.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(()=>checkName(nn.value),400)});
   nn.addEventListener("keydown",e=>{if(e.key==="Enter")act("reserve")});
+  $("#dl-q")?.addEventListener("input",e=>{const v=e.target.value.trim().toLowerCase();document.querySelectorAll(".dl-row").forEach(r=>r.hidden=!!v&&!r.dataset.name.includes(v))});
   if(pre)checkName(pre);
   if(ME.isAdmin)loadAdmin();
-}
-
-function fields(id,s){
-  const notPage=s.mode!=="page";
-  return `<div class="seg" role="radiogroup" aria-label="Where should this name go?">
-    ${MODES.map(([m,l])=>`<button type="button" role="radio" aria-checked="${s.mode===m}" data-act="mode" data-mode="${m}" data-id="${id}">${l}</button>`).join("")}
-  </div><input type="hidden" id="${id}-mode" value="${esc(s.mode)}">
-  <div id="${id}-t" style="display:${notPage?"block":"none"}" class="field">
-    <label class="l" for="${id}-target">Your project's address</label>
-    <input id="${id}-target" placeholder="https://my-project.netlify.app" inputmode="url" autocapitalize="none" value="${esc(s.target||"")}">
-    <p class="help" id="${id}-mh">${s.mode==="proxy"?"Your project appears under this name and the address stays the same.":"Visitors who open this name are sent to your project's own address."}</p>
-  </div>
-  <div id="${id}-p" style="display:${notPage?"none":"block"}">
-    <div class="field"><label class="l" for="${id}-title">Page title</label><input id="${id}-title" maxlength="100" value="${esc(s.title||"")}"></div>
-    <div class="field"><label class="l" for="${id}-content">Page text</label><textarea id="${id}-content" rows="5" maxlength="5000">${esc(s.content||"")}</textarea>
-    <p class="help">Leave an empty line between paragraphs. Links starting with https:// become clickable.</p></div>
-  </div>`;
-}
-
-function card(s){
-  const id="s_"+s.name, price=money(s.price);
-  let note="";
-  if(s.status==="suspended")note=`<div class="callout bad"><b>This page is suspended</b> because it broke the rules. Contact us if you think that's a mistake.</div>`;
-  else if(!s.expires_at)note=`<div class="callout wait"><b>Pay ${price} to switch this name on.</b> It's reserved for you for 72 hours. ${esc(ME.payInfo||"")}<br>
-    <button class="btn small ghost" data-act="copy" data-name="${esc(s.name)}" style="background:var(--surface)">Copy payment note</button></div>`;
-  else if(s.expires_at<Date.now())note=`<div class="callout bad"><b>Expired on ${fmt(s.expires_at)}.</b> Renew for ${price} within 30 days or the name is released. ${esc(ME.payInfo||"")}<br>
-    <button class="btn small ghost" data-act="copy" data-name="${esc(s.name)}" style="background:var(--surface)">Copy payment note</button></div>`;
-  const meta=isLive(s)?`<p class="meta">Active until ${fmt(s.expires_at)}. Renews at ${price} a year.</p>`:"";
-  const title=isLive(s)?`<a href="https://${esc(s.name)}.${esc(BASE)}" target="_blank" rel="noopener">${esc(s.name)}.${esc(BASE)}</a>`:`${esc(s.name)}.${esc(BASE)}`;
-  const dns=ME.dns?`<details class="dns" data-name="${esc(s.name)}"><summary>DNS records</summary><div id="${id}-dns"></div></details>`:"";
-  return `<article class="site" id="${id}"><div class="head"><h3>${title}</h3>${pill(s)}</div>${meta}${note}
-  ${fields(id,s)}
-  <div class="actions"><button class="btn" data-act="save" data-name="${esc(s.name)}">Save changes</button></div>
-  ${dns}
-  <div class="actions" style="margin-top:20px"><span class="grow"></span><button class="btn danger small" data-act="delete" data-name="${esc(s.name)}">Delete this name</button></div>
-  </article>`;
 }
 
 async function checkName(v){
@@ -394,21 +479,174 @@ async function checkName(v){
   }catch{st.textContent="Can't check right now. Try again."}
 }
 
-function read(id){return{mode:$("#"+id+"-mode").value,target:$("#"+id+"-target").value,title:$("#"+id+"-title").value,content:$("#"+id+"-content").value}}
-
-// ---------- DNS records ----------
-async function loadDns(name){
-  const id="s_"+name,box=$("#"+id+"-dns");
-  const recs=await api("/sites/"+encodeURIComponent(name)+"/records");
-  box.innerHTML=`<p class="help">Records add email (MX) and account checks (TXT). An A, AAAA or CNAME on <b>@</b> sends the whole name to your own server, so the options above stop applying and your server handles HTTPS. <b>@</b> means ${esc(name)}.${esc(BASE)}; <b>blog</b> means blog.${esc(name)}.${esc(BASE)}.</p>
-  ${recs.map(r=>`<div class="rec"><span class="t">${esc(r.type)}</span><span class="v">${esc(r.value)}<small>${esc(r.host)}</small></span><button aria-label="Delete ${esc(r.type)} record" data-act="dns-del" data-name="${esc(name)}" data-rid="${esc(r.id)}">×</button></div>`).join("")||'<p class="help">No records yet.</p>'}
-  <div class="addrec">
-    <select id="d_${esc(name)}-type" aria-label="Record type"><option>A</option><option>AAAA</option><option>CNAME</option><option>MX</option><option>TXT</option></select>
-    <input id="d_${esc(name)}-host" aria-label="Record name" placeholder="Name, like @ or blog" value="@">
-    <input class="full" id="d_${esc(name)}-value" aria-label="Record value" placeholder="Value, like 203.0.113.10">
-    <button class="btn small full" data-act="dns-add" data-name="${esc(name)}">Add record</button>
-  </div><p id="d_${esc(name)}-msg" class="help err" role="alert"></p>`;
+// ---------- manage one name ----------
+let M=null; // {site, recs, tab, edit, ns:{mode, list}}
+const TTLS=[[1,"Automatic"],[60,"1 min"],[300,"5 min"],[600,"10 min"],[1800,"30 min"],[3600,"1 hour"],[7200,"2 hours"],[14400,"4 hours"],[43200,"12 hours"],[86400,"1 day"]];
+const ttlName=v=>(TTLS.find(t=>t[0]==v)||[0,v+" s"])[1];
+const TYPES=["A","AAAA","CNAME","MX","TXT","NS","SRV","CAA"];
+const DNS_HINT={A:["@","203.0.113.10"],AAAA:["@","2001:db8::1"],CNAME:["www","my-site.netlify.app"],MX:["@","10 mail.example.com"],TXT:["@","google-site-verification=abc"],NS:["shop","ns1.example.com"],SRV:["_sip._tcp","10 5 5060 sip.example.com"],CAA:["@","0 issue letsencrypt.org"]};
+// same rule as the server: a plain name means a Netlify project
+function expandTarget(t){
+  let s=String(t||"").trim();
+  if(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(s))return "https://"+s.toLowerCase()+".netlify.app";
+  if(s&&!/^[a-z][a-z0-9+.-]*:/i.test(s))s="https://"+s.replace(/^\/+/,"");
+  return s;
 }
+const isApexNs=r=>r.host==="@"&&r.type==="NS";
+// show a Netlify address as just the project name, the way customers type it
+const shortTarget=t=>{const m=String(t||"").match(/^https:\/\/([a-z0-9-]+)\.netlify\.app\/?$/);return m?m[1]:(t||"")};
+
+async function renderManage(name,tab){
+  const [site,recs]=await Promise.all([api("/sites/"+encodeURIComponent(name)),ME.dns?api("/sites/"+encodeURIComponent(name)+"/records"):Promise.resolve([])]);
+  M={site,recs,tab,edit:null,ns:{mode:site.nameservers.length?"custom":"safe",list:site.nameservers.length?site.nameservers.slice():["",""]}};
+  const s=site,full=`${esc(s.name)}.${esc(BASE)}`;
+  $("#app").innerHTML=`<div class="shell">${TOP()}
+  <nav class="crumb"><a href="#" data-act="back-list">‹ Domain List</a></nav>
+  <header class="mh"><div><h1 class="page mname">${esc(s.name)}<i>.${esc(BASE)}</i></h1>
+    <p class="summary">${pill(s)} ${isLive(s)?`<a class="open" href="https://${full}" target="_blank" rel="noopener">Open ${full} ↗</a>`:""}</p></div></header>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-act="m-tab" data-tab="domain" aria-selected="${tab==="domain"}">Domain</button>
+    <button role="tab" data-act="m-tab" data-tab="dns" aria-selected="${tab==="dns"}">Advanced DNS</button>
+  </div>
+  <div id="panel"></div>
+  ${FOOT}</div>`;
+  renderPanel();
+}
+
+function renderPanel(){
+  const p=$("#panel");if(!p||!M)return;
+  p.innerHTML=M.tab==="dns"?dnsPanel():domainPanel();
+}
+
+// ----- Domain tab -----
+function domainPanel(){
+  const s=M.site,live=isLive(s),custom=s.nameservers.length>0,price=money(s.price);
+  const days=s.expires_at?Math.ceil((s.expires_at-Date.now())/864e5):null;
+  let note="";
+  const payBtn=`<button class="btn small ghost" data-act="copy" data-name="${esc(s.name)}" style="background:var(--surface)">Copy payment note</button>`;
+  if(s.status==="suspended")note=`<div class="callout bad"><b>This name is suspended</b> because it broke the rules. Contact us if you think that's a mistake.</div>`;
+  else if(!s.expires_at)note=`<div class="callout wait"><b>Pay ${price} to switch this name on.</b> It's held for you for 72 hours after you reserve it. ${esc(ME.payInfo||"")}<br>${payBtn}</div>`;
+  else if(days<=0)note=`<div class="callout bad"><b>Expired on ${fmt(s.expires_at)}.</b> Renew for ${price} within 30 days or the name is released. ${esc(ME.payInfo||"")}<br>${payBtn}</div>`;
+  else if(days<=30)note=`<div class="callout wait"><b>Expires in ${days} day${days===1?"":"s"}.</b> Renew for ${price} to keep it another year. ${esc(ME.payInfo||"")}<br>${payBtn}</div>`;
+
+  const status=`<section class="box"><h2>Status &amp; validity</h2>
+    <dl class="kv"><dt>Status</dt><dd>${pill(s)}</dd>
+    <dt>Expires</dt><dd>${s.expires_at?fmt(s.expires_at):"Not paid yet"}</dd>
+    <dt>Renewal</dt><dd>${price} a year</dd>
+    <dt>Reserved</dt><dd>${s.created_at?fmt(s.created_at):""}</dd></dl>${note}</section>`;
+
+  const notPage=s.mode!=="page";
+  const connect=`<section class="box"><h2>Point to my project</h2>
+    <p class="help">Choose what people see when they open ${esc(s.name)}.${esc(BASE)}.</p>
+    ${custom?`<div class="callout info">This name uses <b>custom DNS</b>, so your DNS provider decides what it shows. These settings work again when you switch back to ${esc(BASE)} DNS.</div>`:""}
+    <div class="seg" role="radiogroup" aria-label="Where should this name go?">
+      ${MODES.map(([m,l])=>`<button type="button" role="radio" aria-checked="${s.mode===m}" data-act="m-mode" data-mode="${m}">${l}</button>`).join("")}
+    </div>
+    <div id="m-t" class="field" style="display:${notPage?"block":"none"}">
+      <label class="l" for="m-target">Netlify project name or full address</label>
+      <input id="m-target" placeholder="my-project" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" value="${esc(shortTarget(s.target))}">
+      <p class="help" id="m-prev">${s.target?"→ "+esc(s.target):"Type just your Netlify project name, like <b>my-project</b>, or any https:// address."}</p>
+      <p class="help" id="m-mh">${s.mode==="proxy"?"Your project appears under this name and the address bar keeps showing it.":"Visitors who open this name are sent to your project's own address."}</p>
+    </div>
+    <div id="m-p" style="display:${notPage?"none":"block"}">
+      <div class="field"><label class="l" for="m-title">Page title</label><input id="m-title" maxlength="100" value="${esc(s.title||"")}"></div>
+      <div class="field"><label class="l" for="m-content">Page text</label><textarea id="m-content" rows="5" maxlength="5000">${esc(s.content||"")}</textarea>
+      <p class="help">Leave an empty line between paragraphs. Links starting with https:// become clickable.</p></div>
+    </div>
+    <div class="actions"><button class="btn" data-act="m-save">Save changes</button></div></section>`;
+
+  let nsInner;
+  if(!ME.dns)nsInner=`<p class="help">Custom DNS isn't switched on yet.</p>`;
+  else if(!live)nsInner=`<p class="help">Nameservers can be changed once the name is paid and active.</p>${nsView(true)}`;
+  else nsInner=nsView(false);
+  const ns=`<section class="box"><h2>Nameservers</h2>${nsInner}</section>`;
+
+  const danger=`<section class="box dz"><h2>Delete this name</h2><p class="help">The name and all its DNS records are deleted and the name is released for anyone to claim.</p>
+    <div class="actions"><button class="btn danger small" data-act="m-delete">Delete ${esc(s.name)}.${esc(BASE)}</button></div></section>`;
+  return status+connect+ns+danger;
+}
+
+function nsView(disabled){
+  const n=M.ns,d=disabled?"disabled":"",cur=M.site.nameservers.length?"custom":"safe";
+  const saved=M.recs.filter(r=>!isApexNs(r)).length;
+  return `<div class="nsrow"><select id="ns-mode" aria-label="Nameservers" ${d}>
+      <option value="safe" ${n.mode==="safe"?"selected":""}>${esc(BASE)} DNS (recommended)</option>
+      <option value="custom" ${n.mode==="custom"?"selected":""}>Custom DNS</option></select>
+    <button class="btn ok-btn" data-act="ns-save" aria-label="Save nameservers" title="Save" ${d}>✓</button></div>
+  ${n.mode==="custom"?`<div class="nslist">${n.list.map((v,i)=>`<div class="nsi"><input id="ns-${i}" value="${esc(v)}" placeholder="ns${i+1}.example.com" aria-label="Nameserver ${i+1}" autocapitalize="none" autocorrect="off" spellcheck="false" ${d}>
+      ${n.list.length>2?`<button class="x" data-act="ns-rm" data-i="${i}" aria-label="Remove nameserver ${i+1}" ${d}>×</button>`:""}</div>`).join("")}
+    ${n.list.length<8?`<button class="link" data-act="ns-add" ${d}>+ Add nameserver</button>`:""}</div>
+    <p class="help">Add <b>${esc(M.site.name)}.${esc(BASE)}</b> at your DNS provider, then paste the nameservers it gives you. On <b>Netlify</b>: Domain management → Add custom domain → ${esc(M.site.name)}.${esc(BASE)} → Options → Set up Netlify DNS, and copy the 4 nameservers. Cloudflare's free plan can't take a ${esc(BASE)} name.</p>
+    ${saved?`<p class="help">Your ${saved} DNS record${saved===1?"":"s"} in Advanced DNS stay saved but switched off while custom DNS is on. Switch back any time to turn them on again.</p>`:""}`
+  :`<p class="help">${cur==="custom"?`Save to stop using custom DNS. ${esc(M.site.name)}.${esc(BASE)} comes back here and your saved records in Advanced DNS switch on again.`:`${esc(BASE)} runs the DNS for this name. Use <b>Point to my project</b> above and <b>Advanced DNS</b> for records.`}</p>`}
+  <p id="ns-msg" class="help err" role="alert"></p>`;
+}
+
+// ----- Advanced DNS tab -----
+function dnsPanel(){
+  const s=M.site,live=isLive(s),custom=s.nameservers.length>0;
+  if(!ME.dns)return `<section class="box"><h2>Host records</h2><p class="help">DNS records aren't switched on yet.</p></section>`;
+  const recs=M.recs.filter(r=>!isApexNs(r));
+  const canEdit=live;
+  const banner=custom?`<div class="callout info"><b>This name uses custom DNS.</b> The records below are saved but switched off. Your DNS provider answers for ${esc(s.name)}.${esc(BASE)} now.<br>
+    <button class="btn small ghost" data-act="ns-back" style="background:var(--surface)">Switch back to ${esc(BASE)} DNS</button></div>`:"";
+  const rows=recs.map(r=>M.edit===r.id?editRow(r):`<div class="hr${r.paused?" off":""}">
+      <span class="c-type"><span class="t">${esc(r.type)}</span></span>
+      <span class="c-host">${esc(r.host)}</span>
+      <span class="c-val">${esc(r.value)}</span>
+      <span class="c-ttl">${esc(ttlName(r.ttl))}</span>
+      <span class="c-act">${canEdit?`<button class="ic" data-act="rec-edit" data-rid="${r.id}" aria-label="Edit ${esc(r.type)} record ${esc(r.host)}" title="Edit">${PEN}</button>`:""}
+        <button class="ic del" data-act="rec-del" data-rid="${r.id}" aria-label="Delete ${esc(r.type)} record ${esc(r.host)}" title="Delete">${BIN}</button></span>
+    </div>`).join("");
+  return `${banner}<section class="box"><div class="box-h"><h2>Host records</h2>
+    ${canEdit?`<button class="btn small" data-act="rec-new" ${M.edit==="new"?"disabled":""}>+ Add new record</button>`:""}</div>
+    ${live?"":`<p class="help">DNS records work once the name is paid and active.</p>`}
+    <div class="ht">${recs.length||M.edit==="new"?`<div class="hh" aria-hidden="true"><span>Type</span><span>Host</span><span>Value</span><span>TTL</span><span></span></div>`:""}
+    ${M.edit==="new"?editRow(null):""}${rows}
+    ${!recs.length&&M.edit!=="new"?`<p class="none">No records yet.${canEdit?" Press <b>Add new record</b> to add email (MX), verification (TXT) and more.":""}</p>`:""}</div>
+    <p class="help" style="margin-top:14px"><b>@</b> means ${esc(s.name)}.${esc(BASE)}. <b>blog</b> means blog.${esc(s.name)}.${esc(BASE)}. An A, AAAA or CNAME on <b>@</b> sends the whole name to your own server, so <b>Point to my project</b> stops applying and your server handles HTTPS. To hand the whole name to another provider, use <b>Nameservers</b> on the Domain tab.</p>
+  </section>`;
+}
+function editRow(r){
+  const type=r?r.type:"A",h=DNS_HINT[type];
+  return `<div class="hr edit" id="rec-form">
+    <select id="r-type" aria-label="Type">${TYPES.map(t=>`<option ${t===type?"selected":""}>${t}</option>`).join("")}</select>
+    <input id="r-host" aria-label="Host" value="${esc(r?r.host:"@")}" placeholder="${h[0]}" autocapitalize="none" autocorrect="off" spellcheck="false">
+    <input id="r-value" aria-label="Value" value="${esc(r?r.value:"")}" placeholder="${esc(h[1])}" autocapitalize="none" autocorrect="off" spellcheck="false">
+    <select id="r-ttl" aria-label="TTL">${TTLS.map(([v,l])=>`<option value="${v}" ${(r?r.ttl:1)==v?"selected":""}>${l}</option>`).join("")}</select>
+    <span class="c-act"><button class="ic ok" data-act="rec-save" data-rid="${r?r.id:""}" aria-label="Save record" title="Save">✓</button><button class="ic" data-act="rec-cancel" aria-label="Cancel" title="Cancel">✕</button></span>
+    <p id="r-msg" class="help err" role="alert"></p>
+  </div>`;
+}
+const PEN='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+const BIN='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>';
+
+async function reloadManage(){
+  const n=M.site.name;
+  const [site,recs]=await Promise.all([api("/sites/"+encodeURIComponent(n)),ME.dns?api("/sites/"+encodeURIComponent(n)+"/records"):Promise.resolve([])]);
+  M.site=site;M.recs=recs;M.edit=null;
+  M.ns={mode:site.nameservers.length?"custom":"safe",list:site.nameservers.length?site.nameservers.slice():["",""]};
+  const sum=$(".mh .summary");if(sum)sum.innerHTML=`${pill(site)} ${isLive(site)?`<a class="open" href="https://${esc(site.name)}.${esc(BASE)}" target="_blank" rel="noopener">Open ${esc(site.name)}.${esc(BASE)} ↗</a>`:""}`;
+  renderPanel();
+}
+const nsInputs=()=>M.ns.list.map((_,i)=>$("#ns-"+i)?.value.trim()??M.ns.list[i]);
+
+document.addEventListener("change",e=>{
+  const t=e.target;
+  if(t.id==="ns-mode"&&M){M.ns.list=M.ns.list.map((v,i)=>$("#ns-"+i)?.value??v);M.ns.mode=t.value;renderPanel();return}
+  if(t.id==="r-type"){
+    const h=DNS_HINT[t.value],hi=$("#r-host"),vi=$("#r-value");if(!h||!hi||!vi)return;
+    if(!hi.value||Object.values(DNS_HINT).some(x=>x[0]===hi.value))hi.value=h[0];
+    vi.placeholder=h[1];
+  }
+});
+document.addEventListener("input",e=>{
+  if(e.target.id==="m-target"){const v=e.target.value.trim(),p=$("#m-prev");if(p)p.innerHTML=v?"→ "+esc(expandTarget(v)):"Type just your Netlify project name, like <b>my-project</b>, or any https:// address."}
+});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&e.target.closest?.("#rec-form")&&e.target.tagName==="INPUT"){e.preventDefault();act("rec-save",$('[data-act="rec-save"]'))}
+  if(e.key==="Escape"&&$("#rec-form")){M.edit=null;renderPanel()}
+});
 
 // ---------- forgot / reset password ----------
 function authShell(title,sub,inner){
@@ -497,42 +735,87 @@ async function act(a,b){
       if(typed===null)return;
       await api("/me","DELETE",{confirm:typed});ME={};toast("Account deleted");return init();
     }
-    if(a==="logout"){await api("/logout","POST",{});ME={};return init()}
-    if(a==="report"){location.hash="#report";return renderReport()}
-    if(a==="back"){location.hash="";return init()}
+    if(a==="logout"){await api("/logout","POST",{});ME={};history.replaceState(null,"",location.pathname);return init()}
+    if(a==="report"){if(DEMO)return renderReport();location.hash="#report";return}
+    if(a==="back"){if(DEMO||!location.hash)return init();location.hash="";return}
+    if(a==="back-list"){if(!ME.email)return;if(location.hash&&!DEMO_HASH())location.hash="";else{M=null;renderDash()}return}
     if(a==="try"){$("#nn").value=b.dataset.v;return checkName(b.dataset.v)}
     if(a==="reserve"){
       const name=$("#nn").value.toLowerCase().trim().replace(/\s+/g,"-");
       if(!name)return $("#nn").focus();
       await api("/sites","POST",{name,mode:"page",title:name,content:"Coming soon."});
-      history.replaceState(null,"",location.pathname+location.search);
-      await renderDash();toast("Reserved. Pay to switch it on.");
-      $("#s_"+name)?.scrollIntoView({behavior:"smooth",block:"start"});return;
+      toast("Reserved. Pay to switch it on.");
+      return go("#manage="+name);
     }
-    if(a==="mode"){
-      const id=b.dataset.id,m=b.dataset.mode,page=m==="page";
-      b.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-checked",x===b));
-      $("#"+id+"-mode").value=m;
-      $("#"+id+"-t").style.display=page?"none":"block";$("#"+id+"-p").style.display=page?"block":"none";
-      const h=$("#"+id+"-mh");if(h)h.textContent=m==="proxy"?"Your project appears under this name and the address stays the same.":"Visitors who open this name are sent to your project's own address.";
-      return;
-    }
-    if(a==="save"){await api("/sites/"+encodeURIComponent(b.dataset.name),"PUT",read("s_"+b.dataset.name));return toast("Saved. Live within a minute.")}
-    if(a==="delete"){
-      if(!confirm("Delete "+b.dataset.name+"."+BASE+"? Its DNS records are deleted too and the name is released."))return;
-      await api("/sites/"+encodeURIComponent(b.dataset.name),"DELETE");await renderDash();return toast("Deleted");
-    }
+    if(a==="manage")return go("#manage="+b.dataset.name);
     if(a==="copy"){
       const text="Payment for "+b.dataset.name+"."+BASE;
       try{await navigator.clipboard.writeText(text);toast("Copied: "+text)}catch{toast(text)}return;
     }
-    if(a==="dns-add"){
-      const n=b.dataset.name,id="d_"+n;
-      try{await api("/sites/"+encodeURIComponent(n)+"/records","POST",{type:$("#"+id+"-type").value,host:$("#"+id+"-host").value,value:$("#"+id+"-value").value});await loadDns(n);toast("Record added")}
-      catch(e){$("#"+id+"-msg").textContent=e.message}
+
+    // --- manage page ---
+    if(a==="m-tab"){
+      M.tab=b.dataset.tab;M.edit=null;
+      document.querySelectorAll(".tabs [role=tab]").forEach(x=>x.setAttribute("aria-selected",x===b));
+      history.replaceState(null,"","#manage="+M.site.name+(M.tab==="dns"?"/dns":""));
+      return renderPanel();
+    }
+    if(a==="m-mode"){
+      const m=b.dataset.mode,page=m==="page";
+      b.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-checked",x===b));
+      M.site.mode=m;
+      $("#m-t").style.display=page?"none":"block";$("#m-p").style.display=page?"block":"none";
+      $("#m-mh").textContent=m==="proxy"?"Your project appears under this name and the address bar keeps showing it.":"Visitors who open this name are sent to your project's own address.";
+      if(!page)$("#m-target").focus();
       return;
     }
-    if(a==="dns-del"){await api("/sites/"+encodeURIComponent(b.dataset.name)+"/records/"+b.dataset.rid,"DELETE");await loadDns(b.dataset.name);return toast("Record deleted")}
+    if(a==="m-save"){
+      const body={mode:M.site.mode,target:$("#m-target").value,title:$("#m-title").value,content:$("#m-content").value};
+      await api("/sites/"+encodeURIComponent(M.site.name),"PUT",body);
+      await reloadManage();return toast("Saved. Live within a minute.");
+    }
+    if(a==="m-delete"){
+      const n=M.site.name;
+      if(!confirm("Delete "+n+"."+BASE+"? Its DNS records are deleted too and the name is released."))return;
+      await api("/sites/"+encodeURIComponent(n),"DELETE");toast("Deleted");return go("");
+    }
+    if(a==="ns-add"){M.ns.list=nsInputs();M.ns.list.push("");renderPanel();return $("#ns-"+(M.ns.list.length-1))?.focus()}
+    if(a==="ns-rm"){M.ns.list=nsInputs();M.ns.list.splice(Number(b.dataset.i),1);return renderPanel()}
+    if(a==="ns-save"||a==="ns-back"){
+      const n=M.site.name,msg=$("#ns-msg");
+      const mode=a==="ns-back"?"safe":M.ns.mode;
+      try{
+        if(mode==="safe"){
+          if(!M.site.nameservers.length)return toast(BASE+" DNS is already on");
+          if(!confirm("Stop using custom DNS? "+n+"."+BASE+" comes back to "+BASE+" and your saved records switch on again."))return;
+          const r=await api("/sites/"+encodeURIComponent(n)+"/nameservers","DELETE");
+          await reloadManage();return toast(r.warning||"Back on "+BASE+" DNS");
+        }
+        const servers=nsInputs().filter(Boolean);
+        await api("/sites/"+encodeURIComponent(n)+"/nameservers","POST",{servers});
+        await reloadManage();return toast("Nameservers saved. Changes can take up to 48 hours.");
+      }catch(e){if(msg)msg.textContent=e.message;else toast(e.message)}
+      return;
+    }
+    if(a==="rec-new"){M.edit="new";renderPanel();return $("#r-value")?.focus()}
+    if(a==="rec-edit"){M.edit=Number(b.dataset.rid);renderPanel();return $("#r-value")?.focus()}
+    if(a==="rec-cancel"){M.edit=null;return renderPanel()}
+    if(a==="rec-save"){
+      const n=M.site.name,id=b.dataset.rid;
+      const body={type:$("#r-type").value,host:$("#r-host").value,value:$("#r-value").value,ttl:Number($("#r-ttl").value)};
+      try{
+        const r=await api("/sites/"+encodeURIComponent(n)+"/records"+(id?"/"+id:""),id?"PUT":"POST",body);
+        await reloadManage();
+        return toast(r.paused?"Saved. It switches on when you go back to "+BASE+" DNS.":id?"Record updated":"Record added");
+      }catch(e){$("#r-msg").textContent=e.message}
+      return;
+    }
+    if(a==="rec-del"){
+      const r=M.recs.find(x=>x.id==b.dataset.rid);
+      if(!confirm("Delete this "+r.type+" record for "+(r.host==="@"?M.site.name+"."+BASE:r.host+"."+M.site.name+"."+BASE)+"?"))return;
+      await api("/sites/"+encodeURIComponent(M.site.name)+"/records/"+r.id,"DELETE");await reloadManage();return toast("Record deleted");
+    }
+
     if(a==="send-report"){
       try{await api("/report","POST",{name:$("#rn").value,reason:$("#rr").value,ts:tsToken()});$("#rmsg").className="help muted";$("#rmsg").textContent="Thanks. We'll review it."}
       catch(e){$("#rmsg").className="help err";$("#rmsg").textContent=e.message;window.turnstile&&turnstile.reset()}
@@ -544,36 +827,65 @@ async function act(a,b){
     if(a==="a-dismiss"){await api("/admin/reports/"+b.dataset.id,"DELETE");return loadAdmin()}
   }catch(e){toast(e.message)}
 }
+// In the demo the hash holds "#demo", so pages are switched in place instead of through the address bar.
+const DEMO_HASH=()=>DEMO;
+function go(hash){
+  if(DEMO){
+    const m=hash.match(/^#manage=([a-z0-9-]+)/);
+    return (m?renderManage(m[1],"domain"):renderDash()).then(()=>scrollTo(0,0)).catch(e=>toast(e.message));
+  }
+  if(location.hash===hash)return route();
+  location.hash=hash;
+}
+window.addEventListener("hashchange",()=>{
+  if(DEMO)return;
+  if(location.hash.startsWith("#report"))return renderReport();
+  if(!ME.email)return init();
+  if(!location.hash||location.hash.startsWith("#manage="))route().then(()=>scrollTo(0,0)).catch(e=>{toast(e.message);if(location.hash)location.hash=""});
+});
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-act]");if(!b)return;
   if(b.tagName==="A")e.preventDefault();
   act(b.dataset.act,b);
 });
-document.addEventListener("toggle",e=>{
-  const d=e.target;
-  if(d.classList?.contains("dns")&&d.open)loadDns(d.dataset.name).catch(err=>toast(err.message));
-},true);
 
 // ---------- design preview: sample data (open /app#demo) ----------
 const DAY=864e5;
 const demoDb={sites:[
-  {name:"alice",mode:"redirect",title:"alice",content:"",target:"https://alice-shop.netlify.app",status:"active",expires_at:Date.now()+320*DAY},
-  {name:"studio",mode:"page",title:"Jallow Studio",content:"Wedding photography. Message us to book a date.",target:null,status:"active",expires_at:null},
-],recs:{alice:[{id:1,host:"@",type:"MX",value:"10 mail.example.com",ttl:300},{id:2,host:"_dmarc",type:"TXT",value:"v=DMARC1; p=none",ttl:300}]},next:10};
+  {name:"alice",mode:"proxy",title:"alice",content:"",target:"https://alice-shop.netlify.app/",status:"active",expires_at:Date.now()+320*DAY,created_at:Date.now()-45*DAY},
+  {name:"kora",mode:"redirect",title:"kora",content:"",target:"https://kora-music.netlify.app/",status:"active",expires_at:Date.now()+12*DAY,created_at:Date.now()-353*DAY},
+  {name:"studio",mode:"page",title:"Jallow Studio",content:"Wedding photography. Message us to book a date.",target:null,status:"active",expires_at:null,created_at:Date.now()-DAY},
+],recs:{alice:[{id:1,host:"@",type:"MX",value:"10 mail.example.com",ttl:1},{id:2,host:"_dmarc",type:"TXT",value:"v=DMARC1; p=none",ttl:3600},{id:3,host:"blog",type:"CNAME",value:"alice-blog.netlify.app",ttl:1}]},next:10};
+const demoExpand=t=>{const v=expandTarget(t);try{const u=new URL(v);if(u.protocol!=="https:")throw 0;return u.toString()}catch{throw new Error("Enter your project's full address, starting with https://")}};
 const demoRoute=(p,m,b)=>{
   const sub=p.split("/").filter(Boolean);
+  const nsOf=n=>(demoDb.recs[n]||[]).filter(isApexNs).map(r=>r.value);
   if(p==="/me")return{email:"amina@example.com",base:"safe.gm",max:5,isAdmin:true,dns:true,currency:"USD",priceDefault:10,priceShort:50,shortMax:4,payInfo:"Send the amount by mobile money, then message us the payment note."};
-  if(p==="/sites"&&m==="GET")return demoDb.sites.map(s=>({...s,price:s.name.length<=4?50:10}));
-  if(p==="/sites"&&m==="POST"){demoDb.sites.push({name:b.name,mode:"page",title:b.name,content:b.content,target:null,status:"active",expires_at:null});return{ok:true}}
+  if(p==="/sites"&&m==="GET")return demoDb.sites.map(s=>({...s,price:s.name.length<=4?50:10,custom:nsOf(s.name).length>0}));
+  if(p==="/sites"&&m==="POST"){demoDb.sites.push({name:b.name,mode:"page",title:b.name,content:b.content,target:null,status:"active",expires_at:null,created_at:Date.now()});return{ok:true}}
   if(sub[0]==="available")return{available:!["amina","shop","kora","alice"].includes(sub[1])};
   if(sub[0]==="sites"&&sub[2]==="records"){
-    const r=demoDb.recs[sub[1]]??=[];
-    if(m==="GET")return r.slice();
-    if(m==="POST"){if(!b.value)throw new Error("Enter a value for the record.");r.push({id:demoDb.next++,host:b.host||"@",type:b.type,value:b.value,ttl:300});return{ok:true}}
-    if(m==="DELETE"){const i=r.findIndex(x=>x.id==sub[3]);if(i>=0)r.splice(i,1);return{ok:true}}
+    const all=demoDb.recs[sub[1]]??=[],custom=all.some(isApexNs);
+    if(m==="GET")return all.map(r=>({...r,paused:custom&&!isApexNs(r)}));
+    if(!b?.value&&m!=="DELETE")throw new Error("Enter a value for the record.");
+    if(m==="POST"){all.push({id:demoDb.next++,host:b.host||"@",type:b.type,value:b.value,ttl:b.ttl||1});return{ok:true,paused:custom}}
+    if(m==="PUT"){Object.assign(all.find(x=>x.id==sub[3]),{host:b.host||"@",type:b.type,value:b.value,ttl:b.ttl});return{ok:true}}
+    if(m==="DELETE"){const i=all.findIndex(x=>x.id==sub[3]);if(i>=0)all.splice(i,1);return{ok:true}}
   }
-  if(sub[0]==="sites"&&m==="PUT"){Object.assign(demoDb.sites.find(s=>s.name===sub[1]),{mode:b.mode,target:b.target,title:b.title,content:b.content});return{ok:true}}
-  if(sub[0]==="sites"&&m==="DELETE"){demoDb.sites=demoDb.sites.filter(s=>s.name!==sub[1]);return{ok:true}}
+  if(sub[0]==="sites"&&sub[2]==="nameservers"){
+    const all=demoDb.recs[sub[1]]??=[],rest=all.filter(r=>!isApexNs(r));
+    if(m==="POST"){
+      if(b.servers.length<2)throw new Error("Enter at least 2 name servers. Your provider gives you 2 to 4.");
+      demoDb.recs[sub[1]]=[...rest,...b.servers.map(v=>({id:demoDb.next++,host:"@",type:"NS",value:v.toLowerCase(),ttl:1}))];return{ok:true};
+    }
+    if(m==="DELETE"){demoDb.recs[sub[1]]=rest;return{ok:true}}
+  }
+  if(sub[0]==="sites"&&sub.length===2){
+    const s=demoDb.sites.find(x=>x.name===sub[1]);if(!s)throw new Error("We couldn't find that name in your account.");
+    if(m==="GET")return{...s,price:s.name.length<=4?50:10,nameservers:nsOf(s.name),hostRecords:(demoDb.recs[s.name]||[]).filter(r=>!isApexNs(r)).length};
+    if(m==="PUT"){Object.assign(s,{mode:b.mode,target:b.mode==="page"?s.target:demoExpand(b.target),title:b.title,content:b.content});return{ok:true}}
+    if(m==="DELETE"){demoDb.sites=demoDb.sites.filter(x=>x.name!==sub[1]);return{ok:true}}
+  }
   if(p==="/admin/overview")return{sites:demoDb.sites.map(s=>({...s,email:"amina@example.com"})),reports:[{id:1,site:"studio",reason:"Looks like a fake bank page",created_at:Date.now()}]};
   if(sub[0]==="admin"&&sub[3]==="paid"){const s=demoDb.sites.find(x=>x.name===sub[2]);s.expires_at=Math.max(Date.now(),s.expires_at||0)+365*DAY;return{ok:true}}
   return{ok:true};

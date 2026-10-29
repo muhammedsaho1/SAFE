@@ -30,6 +30,12 @@ test("www redirects to the main site", async () => {
   assert.equal(r.status, 301); assert.equal(r.headers.get("location"), "https://safe.gm/pricing?x=1");
 });
 
+test("www.<name> goes to <name>, anything deeper is still not found", async () => {
+  const r = await go("https://www.page.safe.gm/menu?x=1");
+  assert.equal(r.status, 302); assert.equal(r.headers.get("location"), "https://page.safe.gm/menu?x=1");
+  assert.equal((await go("https://www.a.b.safe.gm/")).status, 404);
+});
+
 test("simple page is escaped and links work", async () => {
   const r = await go("https://page.safe.gm/");
   const h = await r.text();

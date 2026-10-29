@@ -129,9 +129,16 @@ export async function emailLive(name) {
 }
 
 // ---------- targets (redirect / proxy) ----------
+// Customers can type just their Netlify project name ("my-shop"), a bare domain ("shop.example.com") or a full https:// address.
+export function expandTarget(t) {
+  let s = String(t || "").trim();
+  if (/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(s)) return `https://${s.toLowerCase()}.netlify.app`;
+  if (s && !/^[a-z][a-z0-9+.-]*:/i.test(s)) s = "https://" + s.replace(/^\/+/, "");
+  return s;
+}
 export function cleanTarget(t, base) {
   let u;
-  try { u = new URL(String(t || "").trim()); } catch { fail("Enter your project's full address, starting with https://"); }
+  try { u = new URL(expandTarget(t)); } catch { fail("Enter your project's full address, starting with https://"); }
   if (u.protocol !== "https:") fail("The address must start with https://");
   const h = u.hostname.toLowerCase();
   if (isIPv4(h) || h.includes(":") || h.startsWith("[") || h === "localhost" || !h.includes(".")) fail("Use a web address, not an IP address.");
@@ -153,11 +160,25 @@ const privV4 = (ip) => {
     (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
 };
 
-export function cleanRecord(b, existing) {
+const RECORD_TYPES = ["A", "AAAA", "CNAME", "MX", "TXT", "NS", "SRV", "CAA"];
+const inRange = (s, max) => /^\d{1,5}$/.test(s) && Number(s) <= max;
+
+// TTL choices, in seconds. 1 means "Automatic" in Cloudflare (5 minutes for DNS-only records).
+export const TTLS = [1, 60, 300, 600, 1800, 3600, 7200, 14400, 43200, 86400];
+const isApexNs = (r) => r.host === "@" && r.type === "NS";
+
+/*
+  Check one record. "existing" is every other record of the name.
+  A name has two sets of records that are never live together, like Namecheap:
+    - its custom name servers (NS on @), set from the Nameservers box (allowApexNs), and
+    - its host records (everything else), managed in Advanced DNS.
+  While custom name servers are on, host records stay saved but switched off.
+*/
+export function cleanRecord(b, existing, base, { allowApexNs = false } = {}) {
   const type = String(b.type || "").toUpperCase();
   let host = String(b.host || "@").trim().toLowerCase().replace(/\.$/, "") || "@";
   let value = String(b.value || "").trim();
-  if (!["A", "AAAA", "CNAME", "MX", "TXT"].includes(type)) fail("Pick A, AAAA, CNAME, MX or TXT.");
+  if (!RECORD_TYPES.includes(type)) fail("Pick A, AAAA, CNAME, MX, TXT, NS, SRV or CAA.");
   if (host.length > 100 || !HOST_RE.test(host)) fail("The record name can be @ or something like blog or _dmarc.");
   if (!value) fail("Enter a value for the record.");
 
@@ -175,14 +196,42 @@ export function cleanRecord(b, existing) {
     value = `${Number(m[1] ?? 10)} ${m[2]}`;
   } else if (type === "TXT") {
     if (value.length > 2048 || /[\u0000-\u001f]/.test(value)) fail("TXT records can be up to 2048 plain characters.");
+  } else if (type === "NS") {
+    value = value.toLowerCase().replace(/\.$/, "");
+    if (!DOMAIN_RE.test(value) || isIPv4(value)) fail("An NS record needs a name server, like ns1.example.com.");
+    if (base && (value === base || value.endsWith("." + base))) fail(`Use a name server outside ${base}.`);
+  } else if (type === "SRV") {
+    if (!/^_[a-z0-9-]+\._[a-z0-9-]+(\.|$)/.test(host)) fail("An SRV name looks like _sip._tcp.");
+    const [pr, wt, pt, tg0, ...extra] = value.toLowerCase().split(/\s+/);
+    const tg = tg0 === "." ? "." : (tg0 || "").replace(/\.$/, "");
+    if (extra.length || !inRange(pr, 65535) || !inRange(wt, 65535) || !inRange(pt, 65535) || !(tg === "." || DOMAIN_RE.test(tg)))
+      fail("An SRV record looks like: 10 5 5060 sip.example.com (priority, weight, port, server).");
+    value = `${Number(pr)} ${Number(wt)} ${Number(pt)} ${tg}`;
+  } else if (type === "CAA") {
+    const m = value.match(/^(\d{1,3})\s+(issue|issuewild|iodef)\s+(.+)$/i);
+    const tag = m && m[2].toLowerCase();
+    const v = m ? m[3].trim().replace(/^"(.*)"$/, "$1").trim() : "";
+    const okV = tag === "iodef"
+      ? /^(?:mailto:[^\s"]{3,200}|https?:\/\/[^\s"]{4,200})$/i.test(v)
+      : /^(?:;|[a-z0-9][a-z0-9.-]{0,100}(?:\s*;\s*[a-z0-9_.-]+=[a-z0-9_.:-]+)*)$/i.test(v);
+    if (!m || Number(m[1]) > 255 || !okV) fail('A CAA record looks like: 0 issue "letsencrypt.org"');
+    value = `${Number(m[1])} ${tag} ${v}`;
   }
 
+  const ttl = b.ttl === undefined || b.ttl === null || b.ttl === "" ? 1 : Number(b.ttl);
+  if (!TTLS.includes(ttl)) fail("Pick a TTL from the list.");
+
+  const apex = type === "NS" && host === "@";
+  if (apex && !allowApexNs) fail("To use other name servers for the whole name, use the Nameservers section.");
   if (existing.length >= 30) fail("You can have up to 30 records per name.");
-  const same = existing.filter((r) => r.host === host);
+  const set = existing.filter((r) => isApexNs(r) === apex); // only records that can be live together can clash
+  const same = set.filter((r) => r.host === host);
   if (same.some((r) => r.type === type && r.value === value)) fail("That record already exists.");
+  if (type === "NS" ? same.some((r) => r.type !== "NS") : same.some((r) => r.type === "NS"))
+    fail("A name that has NS records can't have other records at the same name. Use a different name or delete the others.");
   if ((type === "CNAME" && same.length) || same.some((r) => r.type === "CNAME"))
     fail("A CNAME can't share its name with other records. Use a different name or delete the other records.");
-  return { type, host, value };
+  return { type, host, value, ttl };
 }
 
 // ---------- Cloudflare ----------
@@ -201,9 +250,17 @@ export const fqdnOf = (host, name, base) => (host === "@" ? `${name}.${base}` : 
 const cfBody = (r, fqdn) => {
   if (r.type === "MX") {
     const [p, h] = r.value.split(" ");
-    return { type: "MX", name: fqdn, content: h, priority: Number(p), ttl: r.ttl || 300, proxied: false, comment: "safe.gm customer" };
+    return { type: "MX", name: fqdn, content: h, priority: Number(p), ttl: r.ttl || 1, proxied: false, comment: "safe.gm customer" };
   }
-  return { type: r.type, name: fqdn, content: r.value, ttl: r.ttl || 300, proxied: false, comment: "safe.gm customer" };
+  if (r.type === "SRV") {
+    const [priority, weight, port, target] = r.value.split(" ");
+    return { type: "SRV", name: fqdn, data: { priority: Number(priority), weight: Number(weight), port: Number(port), target }, ttl: r.ttl || 1, proxied: false, comment: "safe.gm customer" };
+  }
+  if (r.type === "CAA") {
+    const m = r.value.match(/^(\d+) (\S+) (.*)$/);
+    return { type: "CAA", name: fqdn, data: { flags: Number(m[1]), tag: m[2], value: m[3] }, ttl: r.ttl || 1, proxied: false, comment: "safe.gm customer" };
+  }
+  return { type: r.type, name: fqdn, content: r.value, ttl: r.ttl || 1, proxied: false, comment: "safe.gm customer" };
 };
 export const isLive = (s) => s && s.status === "active" && s.expires_at && new Date(s.expires_at).getTime() > Date.now();
 
@@ -213,6 +270,8 @@ export const isLive = (s) => s && s.status === "active" && s.expires_at && new D
   If a name has any record of its own but no A/AAAA/CNAME on "@", the *.safe.gm wildcard stops covering it,
   so we add a proxied placeholder A record that keeps the Worker in front of it.
 */
+export const isDelegated = (recs) => recs.some(isApexNs);
+
 export async function syncSite(name, { off = false } = {}) {
   const c = cfg();
   if (!c.dns) return;
@@ -220,19 +279,27 @@ export async function syncSite(name, { off = false } = {}) {
   if (!s) return;
   const recs = await q("select * from records where site=$1 order by id", [name]);
   const live = !off && isLive(s);
-  const needPh = live && recs.length > 0 && !recs.some((r) => r.host === "@" && ["A", "AAAA", "CNAME"].includes(r.type));
+  const custom = isDelegated(recs);
+  // with custom name servers only the NS set is published; the host records wait, saved, until the customer switches back
+  const wanted = (r) => live && (custom ? isApexNs(r) : true);
+  const hosts = recs.filter((r) => !isApexNs(r));
+  const needPh = live && !custom && hosts.length > 0 && !hosts.some((r) => r.host === "@" && ["A", "AAAA", "CNAME"].includes(r.type));
 
+  // remove first, then add: Cloudflare won't hold NS and other records on the same name at once
   if (!needPh && s.cf_placeholder) {
     await cf(`/dns_records/${s.cf_placeholder}`, "DELETE");
     await q("update sites set cf_placeholder=null where name=$1", [name]);
   }
   for (const r of recs) {
-    if (live && !r.cf_id) {
-      const res = await cf("/dns_records", "POST", cfBody(r, fqdnOf(r.host, name, c.base)));
-      await q("update records set cf_id=$1 where id=$2", [res.id, r.id]);
-    } else if (!live && r.cf_id) {
+    if (!wanted(r) && r.cf_id) {
       await cf(`/dns_records/${r.cf_id}`, "DELETE");
       await q("update records set cf_id=null where id=$1", [r.id]);
+    }
+  }
+  for (const r of recs) {
+    if (wanted(r) && !r.cf_id) {
+      const res = await cf("/dns_records", "POST", cfBody(r, fqdnOf(r.host, name, c.base)));
+      await q("update records set cf_id=$1 where id=$2", [res.id, r.id]);
     }
   }
   if (needPh && !s.cf_placeholder) {

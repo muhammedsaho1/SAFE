@@ -150,6 +150,133 @@ test("suspend pulls records from Cloudflare, restore puts them back", async () =
   assert.equal(cfRecords.size, 3); // MX, CNAME, placeholder
 });
 
+test("NS, SRV and CAA records: checked and shaped for Cloudflare", async () => {
+  const add = (type, host, value) => call("POST", "/sites/alice/records", { type, host, value }, alice);
+  const list = async () => (await call("GET", "/sites/alice/records", undefined, alice)).d;
+  const del = (id) => call("DELETE", "/sites/alice/records/" + id, undefined, alice);
+  const cf = (t) => [...cfRecords.values()].filter((r) => r.type === t);
+  const before = cfRecords.size;
+
+  // SRV
+  assert.equal((await add("SRV", "www", "10 5 5060 sip.example.com")).status, 400);
+  assert.equal((await add("SRV", "_sip._tcp", "10 5 sip.example.com")).status, 400);
+  assert.equal((await add("SRV", "_sip._tcp", "10 5 99999 sip.example.com")).status, 400);
+  assert.equal((await add("SRV", "_sip._tcp", "10 5 5060 sip.example.com")).status, 200);
+  assert.equal(cf("SRV")[0].name, "_sip._tcp.alice.safe.gm");
+  assert.deepEqual(cf("SRV")[0].data, { priority: 10, weight: 5, port: 5060, target: "sip.example.com" });
+
+  // CAA (stored without quotes, sent to Cloudflare as flags / tag / value)
+  assert.equal((await add("CAA", "@", '0 nonsense "x.com"')).status, 400);
+  assert.equal((await add("CAA", "@", "0 iodef not-a-url")).status, 400);
+  assert.equal((await add("CAA", "@", '0 issue "letsencrypt.org"')).status, 200);
+  assert.deepEqual(cf("CAA")[0].data, { flags: 0, tag: "issue", value: "letsencrypt.org" });
+  assert.equal((await list()).find((r) => r.type === "CAA").value, "0 issue letsencrypt.org");
+
+  // NS on a sub-name: checked, and that name stays NS-only
+  assert.equal((await add("NS", "shop", "203.0.113.5")).status, 400);
+  assert.equal((await add("NS", "shop", "ns1.bob.safe.gm")).status, 400);
+  assert.equal((await add("NS", "shop", "ns1.example.net")).status, 200);
+  assert.equal((await add("NS", "shop", "ns2.example.net")).status, 200);
+  assert.equal((await add("TXT", "shop", "x")).status, 400);
+  assert.deepEqual(cf("NS").map((r) => r.name), ["shop.alice.safe.gm", "shop.alice.safe.gm"]);
+
+  // NS on @ is for the Nameservers section, not Advanced DNS
+  assert.match((await add("NS", "@", "ns1.example.net")).d.error, /Nameservers section/);
+
+  for (const r of (await list()).filter((r) => ["NS", "SRV", "CAA"].includes(r.type))) assert.equal((await del(r.id)).status, 200);
+  assert.equal(cfRecords.size, before);
+});
+
+test("name servers: switching keeps host records saved, switching back turns them on again", async () => {
+  const ns = (servers) => call("POST", "/sites/alice/nameservers", { servers }, alice);
+  const list = async () => (await call("GET", "/sites/alice/records", undefined, alice)).d;
+  const cf = (t) => [...cfRecords.values()].filter((r) => r.type === t);
+  const placeholders = () => [...cfRecords.values()].filter((r) => r.comment === "safe.gm placeholder").length;
+  const before = (await list()).map((r) => `${r.type} ${r.host} ${r.value}`); // MX @ and CNAME blog
+  assert.equal(before.length, 2); assert.equal(cfRecords.size, 3);
+
+  assert.equal((await ns([])).status, 400);
+  assert.equal((await ns(["ns1.example.net"])).status, 400);                     // at least 2
+  assert.equal((await call("POST", "/sites/bob-none/nameservers", { servers: ["ns1.example.net"] }, alice)).status, 404);
+  assert.equal((await ns(["ns1.example.net", "ns1.example.net"])).status, 400);   // same one twice
+  assert.equal((await ns(["203.0.113.5", "ns2.example.net"])).status, 400);      // an IP is not a name server
+  assert.equal((await ns(["ns1.bob.safe.gm", "ns2.example.net"])).status, 400);  // not inside safe.gm
+
+  // custom DNS on, with host records still there: they stay saved but leave Cloudflare
+  assert.equal((await ns(["NS1.Example.net.", "ns2.example.net", "ns3.example.org", "ns4.example.org"])).status, 200);
+  assert.deepEqual(cf("NS").map((r) => r.name), Array(4).fill("alice.safe.gm"));
+  assert.equal(cf("MX").length, 0); assert.equal(cf("CNAME").length, 0); assert.equal(placeholders(), 0);
+  assert.equal(cfRecords.size, 4);
+  let recs = await list();
+  assert.equal(recs.length, 6);
+  assert.deepEqual(recs.filter((r) => r.paused).map((r) => r.type).sort(), ["CNAME", "MX"]);
+  const site = (await call("GET", "/sites/alice", undefined, alice)).d;
+  assert.deepEqual(site.nameservers, ["ns1.example.net", "ns2.example.net", "ns3.example.org", "ns4.example.org"]);
+  assert.equal(site.hostRecords, 2);
+  assert.equal((await call("GET", "/sites", undefined, alice)).d.find((x) => x.name === "alice").custom, true);
+
+  // host records can still be added and edited while custom DNS is on; they wait, switched off
+  const add = await call("POST", "/sites/alice/records", { type: "TXT", host: "@", value: "saved-for-later" }, alice);
+  assert.equal(add.status, 200); assert.equal(add.d.paused, true);
+  assert.equal(cf("TXT").length, 0);
+
+  // changing them replaces the old set
+  assert.equal((await ns(["ns1.other.net", "ns2.other.net"])).status, 200);
+  assert.deepEqual(cf("NS").map((r) => r.content), ["ns1.other.net", "ns2.other.net"]);
+
+  // Cloudflare refusing leaves the old set in place
+  cfFailNext = true;
+  assert.equal((await ns(["ns9.example.net", "ns8.example.net"])).status, 400);
+  assert.deepEqual((await list()).filter((r) => r.type === "NS").map((r) => r.value), ["ns1.other.net", "ns2.other.net"]);
+  assert.equal(cf("NS").length, 2); assert.equal(cf("MX").length, 0);
+
+  // back to safe.gm DNS: NS goes, every saved record goes live again, placeholder comes back
+  assert.equal((await call("DELETE", "/sites/alice/nameservers", undefined, alice)).status, 200);
+  assert.equal(cf("NS").length, 0);
+  recs = await list();
+  assert.equal(recs.some((r) => r.paused), false);
+  assert.equal((await call("GET", "/sites", undefined, alice)).d.find((x) => x.name === "alice").custom, false);
+  assert.equal(cf("MX").length, 1); assert.equal(cf("CNAME").length, 1); assert.equal(cf("TXT").length, 1); assert.equal(placeholders(), 1);
+  await call("DELETE", "/sites/alice/records/" + recs.find((r) => r.type === "TXT").id, undefined, alice);
+  assert.deepEqual((await list()).map((r) => `${r.type} ${r.host} ${r.value}`), before);
+  assert.equal(cfRecords.size, 3);
+});
+
+test("editing a record updates Cloudflare, and rolls back if Cloudflare refuses", async () => {
+  const list = async () => (await call("GET", "/sites/alice/records", undefined, alice)).d;
+  const edit = (id, b) => call("PUT", "/sites/alice/records/" + id, b, alice);
+  const cname = (await list()).find((r) => r.type === "CNAME");
+  assert.equal(cname.ttl, 1); // Automatic
+
+  assert.equal((await edit(cname.id, { type: "CNAME", host: "blog", value: "new-blog.netlify.app", ttl: 3600 })).status, 200);
+  let cf = [...cfRecords.values()].filter((r) => r.type === "CNAME");
+  assert.equal(cf.length, 1); assert.equal(cf[0].content, "new-blog.netlify.app"); assert.equal(cf[0].ttl, 3600);
+  assert.equal((await list()).find((r) => r.id === cname.id).ttl, 3600);
+
+  assert.equal((await edit(cname.id, { type: "CNAME", host: "blog", value: "x.netlify.app", ttl: 7 })).status, 400); // TTL not in the list
+  assert.equal((await edit(cname.id, { type: "NS", host: "@", value: "ns1.example.net" })).status, 400);
+  assert.equal((await edit(999999, { type: "TXT", host: "@", value: "x" })).status, 404);
+  assert.equal((await call("PUT", "/sites/alice/records/" + cname.id, { type: "TXT", host: "@", value: "x" }, boss)).status, 404);
+
+  cfFailNext = true;
+  assert.equal((await edit(cname.id, { type: "CNAME", host: "blog", value: "refused.netlify.app" })).status, 400);
+  cf = [...cfRecords.values()].filter((r) => r.type === "CNAME");
+  assert.equal(cf.length, 1); assert.equal(cf[0].content, "new-blog.netlify.app");
+  assert.equal((await list()).find((r) => r.id === cname.id).value, "new-blog.netlify.app");
+
+  assert.equal((await edit(cname.id, { type: "CNAME", host: "blog", value: "my-blog.netlify.app", ttl: 1 })).status, 200);
+  assert.equal(cfRecords.size, 3);
+});
+
+test("typing just a Netlify project name points the name at it", async () => {
+  assert.equal(core.expandTarget("my-shop"), "https://my-shop.netlify.app");
+  assert.equal(core.expandTarget("shop.example.com/x"), "https://shop.example.com/x");
+  assert.equal((await call("PUT", "/sites/alice", { mode: "proxy", target: "Alice-Shop" }, alice)).status, 200);
+  assert.equal((await call("GET", "/sites/alice", undefined, alice)).d.target, "https://alice-shop.netlify.app/");
+  assert.equal((await call("PUT", "/sites/alice", { mode: "redirect", target: "http://x.com" }, alice)).status, 400);
+  assert.equal((await call("PUT", "/sites/alice", { mode: "redirect", target: "alice-shop.netlify.app" }, alice)).status, 200);
+});
+
 test("reports and admin overview", async () => {
   assert.equal((await call("POST", "/report", { name: "nobody", reason: "scam page here" })).status, 404);
   assert.equal((await call("POST", "/report", { name: "alice.safe.gm", reason: "fake bank login" })).status, 200);

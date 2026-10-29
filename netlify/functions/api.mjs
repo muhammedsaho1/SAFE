@@ -201,7 +201,9 @@ async function sites(m, p, b, user, c) {
   const name = (p[1] || "").toLowerCase();
 
   if (p.length === 1 && m === "GET") {
-    const rows = await q("select name, mode, target, title, content, status, expires_at from sites where user_id=$1 order by created_at", [user.id]);
+    const rows = await q(`select s.name, s.mode, s.target, s.title, s.content, s.status, s.expires_at,
+      exists(select 1 from records r where r.site=s.name and r.host='@' and r.type='NS') as custom
+      from sites s where s.user_id=$1 order by s.created_at`, [user.id]);
     return json(rows.map((r) => ({ ...r, expires_at: ms(r.expires_at), price: C.priceOf(r.name, c) })));
   }
 
@@ -216,6 +218,15 @@ async function sites(m, p, b, user, c) {
       on conflict (name) do nothing returning name`, [n, user.id, f.mode, f.title, f.content]);
     if (!r.length) fail("That name was just taken. Try another.", 409);
     return json({ ok: true, price: C.priceOf(n, c) });
+  }
+
+  if (p.length === 2 && m === "GET") {
+    const s = await ownSite(name, user);
+    const recs = await q("select host, type, value from records where site=$1 order by id", [name]);
+    return json({ name: s.name, mode: s.mode, target: s.target, title: s.title, content: s.content, status: s.status,
+      expires_at: ms(s.expires_at), created_at: ms(s.created_at), price: C.priceOf(s.name, c),
+      nameservers: recs.filter((r) => r.host === "@" && r.type === "NS").map((r) => r.value),
+      hostRecords: recs.filter((r) => !(r.host === "@" && r.type === "NS")).length });
   }
 
   if (p.length === 2 && m === "PUT") {
@@ -235,14 +246,17 @@ async function sites(m, p, b, user, c) {
   if (p[2] === "records") {
     const s = await ownSite(name, user);
     if (p.length === 3 && m === "GET") {
-      return json(await q("select id, host, type, value, ttl from records where site=$1 order by id", [name]));
+      const rows = await q("select id, host, type, value, ttl from records where site=$1 order by id", [name]);
+      const custom = C.isDelegated(rows);
+      // "paused": saved, but switched off while the name uses custom name servers
+      return json(rows.map((r) => ({ ...r, paused: custom && !(r.host === "@" && r.type === "NS") })));
     }
     if (p.length === 3 && m === "POST") {
       if (!c.dns) fail("DNS records aren't switched on yet.");
       if (!C.isLive(s)) fail("DNS records work once the name is paid and active.");
       const existing = await q("select host, type, value from records where site=$1", [name]);
-      const rec = C.cleanRecord(b, existing);
-      const [row] = await q("insert into records(site, host, type, value) values($1,$2,$3,$4) returning id", [name, rec.host, rec.type, rec.value]);
+      const rec = C.cleanRecord(b, existing, c.base);
+      const [row] = await q("insert into records(site, host, type, value, ttl) values($1,$2,$3,$4,$5) returning id", [name, rec.host, rec.type, rec.value, rec.ttl]);
       try {
         await C.syncSite(name);
       } catch (e) {
@@ -250,7 +264,29 @@ async function sites(m, p, b, user, c) {
         await C.syncSite(name).catch(() => {});
         fail(e.message, 400);
       }
-      return json({ ok: true, id: row.id });
+      return json({ ok: true, id: row.id, paused: C.isDelegated(existing) });
+    }
+    if (p.length === 4 && m === "PUT") {
+      if (!c.dns) fail("DNS records aren't switched on yet.");
+      if (!C.isLive(s)) fail("DNS records work once the name is paid and active.");
+      const [old] = await q("select * from records where id=$1 and site=$2", [Number(p[3]) || 0, name]);
+      if (!old) fail("That record is gone. Refresh the page.", 404);
+      if (old.host === "@" && old.type === "NS") fail("Change name servers in the Nameservers section.");
+      const existing = await q("select host, type, value from records where site=$1 and id<>$2", [name, old.id]);
+      const rec = C.cleanRecord(b, existing, c.base);
+      const put = async (r) => {
+        const [cur] = await q("select cf_id from records where id=$1", [old.id]);
+        if (cur?.cf_id) { await q("update records set cf_id=null where id=$1", [old.id]); await deleteCf(cur.cf_id); }
+        await q("update records set host=$1, type=$2, value=$3, ttl=$4 where id=$5", [r.host, r.type, r.value, r.ttl, old.id]);
+        await C.syncSite(name);
+      };
+      try {
+        await put(rec);
+      } catch (e) {
+        await put(old).catch(() => {}); // put the old record back
+        fail(e.message, 400);
+      }
+      return json({ ok: true });
     }
     if (p.length === 4 && m === "DELETE") {
       const [r] = await q("select * from records where id=$1 and site=$2", [Number(p[3]) || 0, name]);
@@ -259,6 +295,56 @@ async function sites(m, p, b, user, c) {
       await q("delete from records where id=$1", [r.id]);
       if (r.cf_id && C.cfg().dns) await deleteCf(r.cf_id);
       await C.syncSite(name);
+      return json({ ok: true });
+    }
+  }
+  if (p[2] === "nameservers") {
+    const s = await ownSite(name, user);
+    if (p.length !== 3) fail("Not found.", 404);
+    if (!c.dns) fail("DNS records aren't switched on yet.");
+    if (!C.isLive(s)) fail("Name servers work once the name is paid and active.");
+    const dropOld = async (rows) => {
+      for (const o of rows) {
+        await q("update records set cf_id=null where id=$1", [o.id]);
+        await q("delete from records where id=$1", [o.id]);
+        if (o.cf_id) await deleteCf(o.cf_id);
+      }
+    };
+    const old = await q("select * from records where site=$1 and host='@' and type='NS' order by id", [name]);
+
+    // back to safe.gm DNS: the saved host records go live again
+    if (m === "DELETE") {
+      await dropOld(old);
+      try { await C.syncSite(name); }
+      catch (e) { return json({ ok: true, warning: `Back on ${c.base}, but one record couldn't be switched on: ${e.message}` }); }
+      return json({ ok: true });
+    }
+    if (m === "POST") {
+      const wanted = (Array.isArray(b.servers) ? b.servers : []).map((x) => String(x || "").trim()).filter(Boolean);
+      if (wanted.length < 2) fail("Enter at least 2 name servers. Your provider gives you 2 to 4.");
+      if (wanted.length > 8) fail("Use up to 8 name servers.");
+      const rest = (await q("select host, type, value from records where site=$1", [name])).filter((r) => !(r.host === "@" && r.type === "NS"));
+      const added = [];
+      for (const v of wanted) added.push(C.cleanRecord({ type: "NS", host: "@", value: v }, [...rest, ...added], c.base, { allowApexNs: true }));
+
+      await dropOld(old);
+      const ids = [];
+      for (const rec of added) {
+        const [row] = await q("insert into records(site, host, type, value, ttl) values($1,'@','NS',$2,$3) returning id", [name, rec.value, rec.ttl]);
+        ids.push(row.id);
+      }
+      try {
+        await C.syncSite(name);
+      } catch (e) {
+        for (const id of ids) {
+          const [r] = await q("select cf_id from records where id=$1", [id]);
+          if (r?.cf_id) await deleteCf(r.cf_id);
+          await q("delete from records where id=$1", [id]);
+        }
+        for (const o of old) await q("insert into records(site, host, type, value, ttl) values($1,'@','NS',$2,$3)", [name, o.value, o.ttl]);
+        await C.syncSite(name).catch(() => {});
+        fail(e.message, 400);
+      }
       return json({ ok: true });
     }
   }
