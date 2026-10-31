@@ -618,7 +618,8 @@ async function checkName(v){
   try{
     const r=await api("/available/"+encodeURIComponent(name));
     if($("#nn")?.value.toLowerCase().trim().replace(/\s+/g,"-")!==name)return;
-    st.innerHTML=r.available?`<span class="good">✓ ${esc(name)}.${esc(BASE)} is free.</span> Press Claim to get it.`
+    st.innerHTML=r.available&&r.protected?`<span class="good">✓ ${esc(name)}.${esc(BASE)} can be claimed.</span> It's a protected name, so we check who you are before it goes live.`
+      :r.available?`<span class="good">✓ ${esc(name)}.${esc(BASE)} is free.</span> Press Claim to get it.`
       :`${esc(r.reason||name+"."+BASE+" isn't available.")} Try <button class="chip" data-act="try" data-v="${esc(name)}-gm">${esc(name)}-gm</button><button class="chip" data-act="try" data-v="my${esc(name)}">my${esc(name)}</button>`;
   }catch{st.textContent="Can't check right now. Try again."}
 }
@@ -896,7 +897,7 @@ function renderAdmin(){
     ${ADM.reports.length?`<div class="reports"><h3>Reports (${ADM.reports.length})</h3>${ADM.reports.map(r=>`<div class="rep"><span><b>${esc(r.site)}.${esc(BASE)}</b> ${esc(r.reason)}</span><button class="btn ghost small" data-act="a-dismiss" data-id="${esc(r.id)}">Dismiss</button></div>`).join("")}</div>`:""}
     <div class="at-head" aria-hidden="true"><span>Name</span><span>Owner</span><span>Status</span><span>Expires</span><span></span></div>
     ${rows.map(s=>{const st=admState(s);return `<div class="at-row">
-      <span class="at-name"><b>${esc(s.name)}</b><i>.${esc(BASE)}</i><small>${s.mode==="page"?"Simple page":(s.mode==="proxy"?"Shows ":"Sends to ")+esc(hostOf(s.target))}</small></span>
+      <span class="at-name"><b>${esc(s.name)}</b><i>.${esc(BASE)}</i>${s.protected?' <span class="pill bad" title="Looks like a bank, telecom, government or big brand. Check who owns it before approving.">Protected · check owner</span>':""}<small>${s.mode==="page"?"Simple page":(s.mode==="proxy"?"Shows ":"Sends to ")+esc(hostOf(s.target))}</small></span>
       <span class="at-own">${esc(s.email)}</span>
       <span class="at-st">${st==="waiting"?'<span class="pill wait">Waiting for approval</span>':pill(s)}</span>
       <span class="at-exp">${s.expires_at?fmt(s.expires_at):"Not paid"}</span>

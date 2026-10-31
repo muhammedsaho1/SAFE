@@ -43,7 +43,8 @@ const RESERVED = new Set(("www api app admin administrator mail email smtp imap 
   "status help support blog docs dashboard login logout signup register account accounts billing pay payment payments secure security " +
   "root test dev staging beta safe gm abuse postmaster hostmaster webmaster webmail autodiscover autoconfig localhost official verify " +
   "verification news info contact about send resend bounce bounces noreply no-reply terms privacy legal em brevo mta mx smtp2 dkim dmarc spf").split(" "));
-// Anything that looks like a bank, wallet, telecom, government or big brand: blocked to stop phishing.
+// Anything that looks like a bank, wallet, telecom, government or big brand is "protected": anyone can claim it,
+// but it only goes live after the admin checks the person and approves it (same Approve step as every name).
 const BLOCK_PARTS = ["bank", "paypal", "google", "facebook", "whatsapp", "instagram", "microsoft", "appleid", "apple-id", "icloud",
   "binance", "coinbase", "afrimoney", "qmoney", "wavemoney", "wave-money", "gtbank", "ecobank", "trustbank", "accessbank", "zenith",
   "standardchartered", "westernunion", "moneygram", "nawec", "gamtel", "gamcel", "africell", "qcell", "comium", "government", "ministry",
@@ -53,9 +54,10 @@ const BLOCK_EXACT = new Set(["wave", "gra", "cbg", "gov", "gambia", "thegambia",
 export function nameProblem(n) {
   if (!NAME_RE.test(n)) return "Use 1 to 30 letters, numbers or hyphens. A hyphen can't be first or last.";
   if (n.includes("--")) return "Don't use two hyphens in a row.";
-  if (RESERVED.has(n) || BLOCK_EXACT.has(n) || BLOCK_PARTS.some((p) => n.includes(p))) return "That name isn't available.";
+  if (RESERVED.has(n)) return "That name isn't available.";
   return null;
 }
+export const isProtected = (n) => BLOCK_EXACT.has(n) || BLOCK_PARTS.some((p) => n.includes(p));
 
 // ---------- auth ----------
 export async function hashKey(key) {

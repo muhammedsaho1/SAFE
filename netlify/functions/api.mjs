@@ -48,7 +48,7 @@ async function route(req, context) {
     const why = C.nameProblem(n);
     if (why) return json({ available: false, reason: why });
     const r = await q("select 1 from sites where name=$1", [n]);
-    return json({ available: r.length === 0, price: C.priceOf(n, c) });
+    return json({ available: r.length === 0, price: C.priceOf(n, c), protected: C.isProtected(n) });
   }
 
   if (m === "POST" && (p[0] === "register" || p[0] === "login") && p.length === 1) return auth(p[0], body, ip);
@@ -370,7 +370,7 @@ async function sites(m, p, b, user, c) {
     const r = await q(`insert into sites(name, user_id, mode, title, content) values($1,$2,$3,$4,$5)
       on conflict (name) do nothing returning name`, [n, user.id, f.mode, f.title, f.content]);
     if (!r.length) fail("That name was just taken. Try another.", 409);
-    return json({ ok: true, price: C.priceOf(n, c) });
+    return json({ ok: true, price: C.priceOf(n, c), protected: C.isProtected(n) });
   }
 
   if (p.length === 2 && m === "GET") {
@@ -558,7 +558,7 @@ async function admin(m, p, b, user, c) {
     const sites = await q(`select s.name, s.mode, s.target, s.status, s.expires_at, u.email
       from sites s join users u on u.id=s.user_id order by s.created_at desc limit 1000`);
     const reports = await q("select id, site, reason, created_at from reports order by created_at desc limit 200");
-    return json({ sites: sites.map((s) => ({ ...s, expires_at: ms(s.expires_at) })), reports: reports.map((r) => ({ ...r, created_at: ms(r.created_at) })) });
+    return json({ sites: sites.map((s) => ({ ...s, expires_at: ms(s.expires_at), protected: C.isProtected(s.name) })), reports: reports.map((r) => ({ ...r, created_at: ms(r.created_at) })) });
   }
   if (p[1] === "sites" && p[2]) {
     const name = p[2].toLowerCase();

@@ -62,7 +62,9 @@ test("config and availability", async () => {
   const c = await call("GET", "/config");
   assert.equal(c.d.base, "safe.gm");
   assert.equal((await call("GET", "/available/alice")).d.available, true);
-  assert.equal((await call("GET", "/available/ecobank-login")).d.available, false);
+  const prot = (await call("GET", "/available/ecobank-login")).d; // protected: can be claimed, admin approves
+  assert.equal(prot.available, true); assert.equal(prot.protected, true);
+  assert.equal((await call("GET", "/available/alice")).d.protected, false);
   assert.equal((await call("GET", "/available/www")).d.available, false);
   assert.equal((await call("GET", "/available/-bad")).d.available, false);
 });
@@ -132,7 +134,12 @@ test("rate limit on login", async () => {
 test("reserve, list, edit", async () => {
   assert.equal((await call("POST", "/sites", { name: "alice" }, alice)).status, 200);
   assert.equal((await call("POST", "/sites", { name: "alice" }, boss)).status, 409);
-  assert.equal((await call("POST", "/sites", { name: "paypal-help" }, alice)).status, 400);
+  const prot = await call("POST", "/sites", { name: "paypal-help" }, alice);
+  assert.equal(prot.status, 200); assert.equal(prot.d.protected, true);
+  const ov = await call("GET", "/admin/overview", undefined, boss);
+  const ps = ov.d.sites.find((s) => s.name === "paypal-help");
+  assert.equal(ps.protected, true); assert.equal(ps.expires_at, null); // not live until the admin approves
+  assert.equal((await call("DELETE", "/sites/paypal-help", undefined, alice)).status, 200);
   assert.equal((await call("GET", "/available/alice")).d.available, false);
   const list = await call("GET", "/sites", undefined, alice);
   assert.equal(list.d.length, 1); assert.equal(list.d[0].expires_at, null); assert.equal(list.d[0].price, 10);
