@@ -14,6 +14,13 @@ const cfRecords = new Map(); let cfNext = 1; let cfFailNext = false;
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, init = {}) => {
   const u = String(url);
+  if (u.startsWith("https://fake-bank-login.example") ) return new Response('<html><head><title>Ecobank Online Banking - Sign in</title></head><body><h1>Ecobank</h1><form><input name=u><input type=password name=p></form></body></html>', { headers: { "content-type": "text/html" } });
+  if (u.startsWith("https://card-shop.example")) return new Response('<html><head><title>Kora Shop</title><meta name="description" content="Handmade bags"></head><body><h1>Kora Shop</h1><p>Buy now GMD 500</p><form>Card number <input name=c> CVV <input name=v></form></body></html>', { headers: { "content-type": "text/html" } });
+  if (u.startsWith("https://good.example")) return new Response('<html><head><title>Awa Portfolio</title></head><body><h1>About me</h1><p>My work and portfolio</p></body></html>', { headers: { "content-type": "text/html" } });
+  if (u.startsWith("https://security.cloudflare-dns.com/")) { // fake malware-blocking DNS: any host with "evil" is blocked
+    const name = new URL(u).searchParams.get("name");
+    return Response.json({ Status: 0, Answer: [{ name, type: 1, data: name.includes("evil") ? "0.0.0.0" : "93.184.216.34" }] });
+  }
   if (u.startsWith("https://api.brevo.com/")) {
     assert.equal(init.headers["api-key"], "xkeysib-test");
     const b = JSON.parse(init.body); // shaped back into the fields the tests read
@@ -499,6 +506,43 @@ test("renewal reminder is sent once per term", async () => {
   await call("POST", "/admin/sites/carol-shop/paid", { years: 1 }, boss);
   await db.query("update sites set expires_at = now() + interval '2 days', reminded_at = now() - interval '1 year' where name='carol-shop'"); // a year later
   assert.equal((await core.cleanup()).reminded, 1);
+});
+
+test("harmful links are refused on save and switched off by the hourly scan", async () => {
+  await call("POST", "/sites", { name: "dave-shop" }, carol);
+  await call("POST", "/admin/sites/dave-shop/paid", { years: 1 }, boss);
+  const bad = await call("PUT", "/sites/dave-shop", { mode: "redirect", target: "https://evil-phish.example/login" }, carol);
+  assert.equal(bad.status, 400); assert.match(bad.d.error, /flagged/);
+  const badLink = await call("PUT", "/sites/dave-shop", { mode: "page", content: "Visit https://evil.example/x now" }, carol);
+  assert.equal(badLink.status, 400);
+  assert.equal((await call("PUT", "/sites/dave-shop", { mode: "redirect", target: "https://good.example" }, carol)).status, 200);
+  // later the target turns bad (here: changed straight in the database)
+  await db.query("update sites set target='https://evil-later.example' where name='dave-shop'");
+  sent.length = 0;
+  assert.equal((await core.cleanup()).switchedOff, 1);
+  const [row] = (await db.query("select status from sites where name='dave-shop'")).rows;
+  assert.equal(row.status, "suspended");
+  assert.ok(sent.some((m) => m.to.includes("boss@safe.gm") && /Auto-suspended dave-shop/.test(m.subject)));
+  assert.ok(sent.some((m) => /dave-shop\.safe\.gm was switched off/.test(m.subject)));
+  const ov = await call("GET", "/admin/overview", undefined, boss);
+  assert.ok(ov.d.reports.some((r) => r.site === "dave-shop" && /automatically/.test(r.reason)));
+  assert.equal((await core.cleanup()).switchedOff, 0); // already off, not counted again
+});
+
+test("page check: knows what a site is about, blocks brand phishing, flags card forms", async () => {
+  await call("POST", "/sites", { name: "erin-site" }, carol);
+  await call("POST", "/admin/sites/erin-site/paid", { years: 1 }, boss);
+  const phish = await call("PUT", "/sites/erin-site", { mode: "proxy", target: "https://fake-bank-login.example" }, carol);
+  assert.equal(phish.status, 400); assert.match(phish.d.error, /looks like ecobank/);
+  assert.equal((await call("PUT", "/sites/erin-site", { mode: "proxy", target: "https://card-shop.example" }, carol)).status, 200);
+  const ov = await call("GET", "/admin/overview", undefined, boss);
+  assert.ok(ov.d.reports.some((r) => r.site === "erin-site" && /card numbers/.test(r.reason)));
+  const ins = await call("GET", "/admin/sites/erin-site/inspect", undefined, boss);
+  assert.equal(ins.d.verdict, "review"); assert.match(ins.d.about, /Kora Shop.*shop/);
+  assert.equal((await call("PUT", "/sites/erin-site", { mode: "proxy", target: "https://good.example" }, carol)).status, 200);
+  const ok = await call("GET", "/admin/sites/erin-site/inspect", undefined, boss);
+  assert.equal(ok.d.verdict, "safe"); assert.match(ok.d.about, /Awa Portfolio.*portfolio/);
+  assert.equal((await call("GET", "/admin/sites/erin-site/inspect", undefined, carol)).status, 403);
 });
 
 test("delete account removes everything", async () => {

@@ -14,6 +14,30 @@ export default {
   fetch: (req, env, ctx) => handle(req, env, ctx),
 };
 
+/* ---------- shield: stops attack tools and junk before they reach our database or a customer's site ---------- */
+// Paths that are never a real page: leaked secrets, source control, server admin panels.
+const BAD_PATH = /(^|\/)(\.env(\.|$)|\.git(\/|$)|\.svn|\.hg|\.aws|\.ssh|\.docker|\.DS_Store|id_rsa|\.htpasswd|\.npmrc|server-status|phpmyadmin|pma\/|adminer\.php|vendor\/phpunit|cgi-bin\/|wp-config\.php|config\.php\.)|\.(sql|bak|old|swp)(\.gz|\.zip)?$/i;
+// Attack and scanning tools that announce themselves.
+const BAD_AGENT = /(sqlmap|nikto|nmap|masscan|zgrab|acunetix|nessus|openvas|wpscan|dirbuster|gobuster|feroxbuster|ffuf|nuclei|jaeles|whatweb|havij|netsparker|appscan|w3af|zmeu|morfeus|fimap|commix|xsstrike|censysinspect|internet-measurement|expanseinc|leakix)/i;
+// Obvious injection attempts in the address.
+const BAD_QUERY = /(union(\s|%20|\+)+select|<script|%3cscript|\.\.\/\.\.\/|\.\.%2f\.\.%2f|etc\/passwd|\$\{jndi:|base64_decode\(|eval\(|\bsleep\(\d|benchmark\(|information_schema)/i;
+const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
+const MAX_BODY = 25 * 1024 * 1024; // 25 MB per request to a customer's site
+
+export function shield(req, url) {
+  if (!METHODS.has(req.method)) return 405;
+  const ua = req.headers.get("user-agent") || "";
+  if (BAD_AGENT.test(ua)) return 403;
+  let path = url.pathname;
+  try { path = decodeURIComponent(path); } catch { return 400; }
+  if (BAD_PATH.test(path)) return 404;
+  let qs = url.search;
+  try { qs = decodeURIComponent(qs); } catch {}
+  if (BAD_QUERY.test(path) || BAD_QUERY.test(qs)) return 403;
+  if (Number(req.headers.get("content-length") || 0) > MAX_BODY) return 413;
+  return 0;
+}
+
 export async function handle(req, env, ctx, deps = {}) {
   const base = (env.BASE_DOMAIN || "safe.gm").toLowerCase();
   const url = new URL(req.url);
@@ -32,6 +56,21 @@ export async function handle(req, env, ctx, deps = {}) {
   if (www) return Response.redirect(`https://${www[1]}.${base}${url.pathname}${url.search}`, 302);
 
   if (name.includes(".") || !/^[a-z0-9-]{1,30}$/.test(name)) return html(infoPage({ base, name, kind: "notfound" }), 404);
+
+  // block attack tools and junk early: no database lookup, nothing reaches the customer's site
+  const blocked = shield(req, url);
+  if (blocked) return new Response(blocked === 405 ? "Method not allowed" : blocked === 413 ? "Too large" : "Blocked", {
+    status: blocked, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", ...SEC } });
+
+  // optional per-visitor speed limit (Cloudflare Workers rate limiting binding called RATE_LIMITER)
+  if (env.RATE_LIMITER) {
+    const ip = req.headers.get("cf-connecting-ip") || "unknown";
+    try {
+      const { success } = await env.RATE_LIMITER.limit({ key: `${ip}:${name}` });
+      if (!success) return new Response("Too many requests. Slow down and try again in a minute.", {
+        status: 429, headers: { "Content-Type": "text/plain; charset=utf-8", "Retry-After": "60", "Cache-Control": "no-store", ...SEC } });
+    } catch {}
+  }
 
   let site;
   try {
@@ -63,6 +102,9 @@ export async function handle(req, env, ctx, deps = {}) {
   headers.delete("cookie"); // never forward safe.gm cookies to someone else's server
   headers.set("X-Forwarded-Host", url.host);
   headers.set("X-Forwarded-Proto", "https");
+  // tell the customer's server who the real visitor is, so their own limits and logs work
+  const visitor = req.headers.get("cf-connecting-ip");
+  if (visitor) { headers.set("X-Forwarded-For", visitor); headers.set("X-Real-IP", visitor); }
   let up;
   try {
     up = await (deps.fetch || fetch)(dest.toString(), {
@@ -82,6 +124,11 @@ export async function handle(req, env, ctx, deps = {}) {
   }
   out.delete("strict-transport-security");
   out.set("X-Content-Type-Options", "nosniff");
+  // basic protection for customers' visitors, only where their site didn't set its own
+  if (!out.has("x-frame-options") && !out.has("content-security-policy")) out.set("X-Frame-Options", "SAMEORIGIN");
+  if (!out.has("referrer-policy")) out.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  if (!out.has("permissions-policy")) out.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), interest-cohort=()");
+  out.delete("x-powered-by"); out.delete("server");
   return new Response(up.body, { status: up.status, statusText: up.statusText, headers: out });
 }
 

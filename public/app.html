@@ -200,7 +200,7 @@ input[aria-invalid="true"]{box-shadow:0 0 0 2px var(--flag)}
   transform:scale(.94);transition:transform .4s var(--spring)}
 .dlg-wrap.show .dlg{transform:scale(1)}
 .dlg h2{font-size:21px;font-weight:800;letter-spacing:-.02em;word-break:break-word}
-.dlg p{margin-top:8px;color:var(--ink-2);font-size:15.5px;line-height:1.5;word-break:break-word}
+.dlg p{margin-top:8px;color:var(--ink-2);font-size:15.5px;line-height:1.5;word-break:break-word;white-space:pre-line}
 .dlg input{width:100%;margin-top:16px}
 .dlg-b{display:flex;gap:10px;margin-top:20px}.dlg-b .btn{flex:1}
 @media (prefers-reduced-motion:reduce){.dlg,.dlg-wrap,#toast{transition:none}}
@@ -903,6 +903,7 @@ function renderAdmin(){
       <span class="at-exp">${s.expires_at?fmt(s.expires_at):"Not paid"}</span>
       <span class="at-act">${st==="waiting"?`<button class="btn small okb" data-act="a-paid" data-name="${esc(s.name)}" data-first="1">Approve</button>`:`<button class="btn small" data-act="a-paid" data-name="${esc(s.name)}" data-exp="${s.expires_at||""}">Renew</button>`}
         <button class="btn ghost small" data-act="a-status" data-name="${esc(s.name)}" data-to="${s.status==="active"?"suspended":"active"}">${s.status==="active"?"Suspend":"Restore"}</button>
+        <button class="btn ghost small" data-act="a-inspect" data-name="${esc(s.name)}">Inspect</button>
         <button class="btn ghost small" data-act="a-move" data-name="${esc(s.name)}">Move</button>
         <button class="btn danger small" data-act="a-del" data-name="${esc(s.name)}">Delete</button></span>
     </div>`}).join("")||'<p class="none">No names match.</p>'}
@@ -1074,6 +1075,17 @@ async function act(a,b){
     }
     if(a==="a-filter"){ADM.f=b.dataset.f;return renderAdmin()}
     if(a==="a-del"){if(await ask({title:"Delete "+b.dataset.name+"."+BASE+"?",text:"The name and its DNS records are deleted for this customer.",ok:"Delete",danger:true})){await api("/admin/sites/"+encodeURIComponent(b.dataset.name),"DELETE");await renderDash()}return}
+    if(a==="a-inspect"){
+      const n=b.dataset.name;b.disabled=true;b.textContent="Checking…";
+      try{const r=await api("/admin/sites/"+encodeURIComponent(n)+"/inspect");
+        const label={safe:"Looks safe",review:"Needs a look",danger:"Dangerous"}[r.verdict]||r.verdict;
+        const pg=r.page;
+        const text=[r.about?"What it is: "+r.about:"",pg&&pg.description?"Description: "+pg.description:"",r.why?"Why: "+r.why:"",pg&&!pg.reachable?"The page couldn't be opened.":""].filter(Boolean).join("\n\n")||"Nothing to check: it's a simple page with no links.";
+        const off=r.verdict==="danger"&&await ask({title:n+"."+BASE+": "+label,text,ok:"Suspend it",danger:true,cancel:"Close"});
+        if(!off&&r.verdict!=="danger")await ask({title:n+"."+BASE+": "+label,text,ok:"OK",cancel:"Close"});
+        if(off){await api("/admin/sites/"+encodeURIComponent(n)+"/status","POST",{status:"suspended"});await renderDash();toast("Suspended")}
+      }catch(e){toast(e.message,true)}finally{b.disabled=false;b.textContent="Inspect"}
+      return}
     if(a==="a-dismiss"){await api("/admin/reports/"+b.dataset.id,"DELETE");return loadAdmin()}
   }catch(e){toast(e.message,true)}
 }

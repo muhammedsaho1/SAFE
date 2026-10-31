@@ -386,6 +386,9 @@ async function sites(m, p, b, user, c) {
   if (p.length === 2 && m === "PUT") {
     const s = await ownSite(name, user);
     const f = siteFields(b, c, s);
+    const chk = await C.checkSite(f);
+    if (chk.verdict === "danger") fail(`We can't use that: ${chk.why}. Pick a safe address.`);
+    if (chk.verdict === "review") await q("insert into reports(site, reason, ip) values($1,$2,'auto-scan')", [name, `Please check: ${chk.why}. Page: ${chk.about}`]);
     await q("update sites set mode=$1, target=$2, title=$3, content=$4, updated_at=now() where name=$5", [f.mode, f.target, f.title, f.content, name]);
     return json({ ok: true });
   }
@@ -571,6 +574,11 @@ async function admin(m, p, b, user, c) {
       await C.syncSite(name);
       await C.emailLive(name);
       return json({ ok: true });
+    }
+    if (m === "GET" && p[3] === "inspect") {
+      const [full] = await q("select name, mode, target, content from sites where name=$1", [name]);
+      const r = await C.checkSite(full);
+      return json({ verdict: r.verdict, why: r.why || "", about: r.about || (full.mode === "page" ? "Simple page on safe.gm" : ""), page: r.page || null });
     }
     if (m === "POST" && p[3] === "status") {
       if (!["active", "suspended"].includes(b.status)) fail("Bad status.");

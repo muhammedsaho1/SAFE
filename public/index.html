@@ -563,15 +563,18 @@ $("#bform").addEventListener("submit",async e=>{
 
 // ---- typed placeholder: the one animated moment in the bar ----
 if(!matchMedia("(prefers-reduced-motion: reduce)").matches){
-  const names=["amina","jallow-tailors","kora-band","fatou-cakes","lions-fc"];
-  let i=0,j=0,del=false,live=true;
+  const names=["nawecalerts","lanfo","gambiarobotics","developers","fatou-cakes","kora-shop","mycv","clinic","events"];
+  let i=0,j=0,del=false,live=true,cur=true,txt="";
+  const show=()=>{input.placeholder=(txt||"")+(cur?"|":"\u2009")};
   input.addEventListener("focus",()=>{live=false;input.placeholder="yourname"});
+  input.addEventListener("blur",()=>{if(!input.value){live=true;show()}});
+  setInterval(()=>{if(live&&!input.value){cur=!cur;show()}},530);
   (function tick(){
     if(!live||input.value)return setTimeout(tick,600);
-    const n=names[i];j+=del?-1:1;input.placeholder=n.slice(0,j)||"yourname";
-    if(!del&&j===n.length){del=true;return setTimeout(tick,1300)}
-    if(del&&j===0){del=false;i=(i+1)%names.length}
-    setTimeout(tick,del?45:95);
+    const n=names[i];j+=del?-1:1;txt=n.slice(0,j);show();
+    if(!del&&j===n.length){del=true;return setTimeout(tick,1600)}
+    if(del&&j===0){del=false;i=(i+1)%names.length;return setTimeout(tick,350)}
+    setTimeout(tick,del?40:85);
   })();
 }
 

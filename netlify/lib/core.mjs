@@ -355,6 +355,166 @@ export async function syncSite(name, { off = false } = {}) {
   }
 }
 
+// ---------- harmful-link protection ----------
+/*
+  Keeps safe.gm off Google's blocklists: a name that points at (or links to) malware or phishing
+  is refused when saved, and switched off by the hourly scan if the target turns bad later.
+  Checks used:
+   1. Cloudflare's malware-blocking DNS (1.1.1.2). Free, no key. It answers 0.0.0.0 for known malware/phishing hosts.
+   2. Google Safe Browsing, the same list Chrome uses, when SAFE_BROWSING_KEY is set in Netlify.
+  If a check can't be reached, the link is allowed (we never block a customer because a check was down).
+*/
+export const linksIn = (text) => [...new Set((String(text || "").match(/https?:\/\/[^\s"'<>()]+/gi) || []).map((u) => u.replace(/[.,;:!?]+$/, "")))].slice(0, 50);
+const hostOf = (u) => { try { return new URL(u).hostname.toLowerCase(); } catch { return null; } };
+
+async function cfMalwareDns(host) {
+  try {
+    const r = await fetch(`https://security.cloudflare-dns.com/dns-query?name=${encodeURIComponent(host)}&type=A`,
+      { headers: { accept: "application/dns-json" }, signal: AbortSignal.timeout(4000) });
+    if (!r.ok) return false;
+    const d = await r.json();
+    return (d.Answer || []).some((a) => a.type === 1 && a.data === "0.0.0.0");
+  } catch { return false; }
+}
+
+async function googleSafeBrowsing(urls) {
+  const key = env("SAFE_BROWSING_KEY");
+  if (!key || !urls.length) return new Map();
+  try {
+    const r = await fetch(`https://safebrowsing.googleapis.com/v4/threatMatches:find?key=${encodeURIComponent(key)}`, {
+      method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(6000),
+      body: JSON.stringify({ client: { clientId: "safe-gm", clientVersion: "1.0" }, threatInfo: {
+        threatTypes: ["MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE", "POTENTIALLY_HARMFUL_APPLICATION"],
+        platformTypes: ["ANY_PLATFORM"], threatEntryTypes: ["URL"], threatEntries: urls.slice(0, 500).map((url) => ({ url })) } }),
+    });
+    if (!r.ok) { console.error("safe browsing", r.status); return new Map(); }
+    const d = await r.json();
+    const kind = { MALWARE: "malware", SOCIAL_ENGINEERING: "phishing", UNWANTED_SOFTWARE: "unwanted software", POTENTIALLY_HARMFUL_APPLICATION: "harmful apps" };
+    return new Map((d.matches || []).map((m) => [m.threat.url, kind[m.threatType] || "harmful content"]));
+  } catch { return new Map(); }
+}
+
+// Returns null when everything is clean, or a short reason like "https://bad.example is flagged for phishing".
+export async function findThreat(urls) {
+  urls = [...new Set(urls.filter(Boolean))];
+  if (!urls.length) return null;
+  const g = await googleSafeBrowsing(urls);
+  for (const u of urls) if (g.has(u)) return `${u} is flagged for ${g.get(u)}`;
+  const hosts = [...new Set(urls.map(hostOf).filter(Boolean))];
+  for (let i = 0; i < hosts.length; i += 10) {
+    const res = await Promise.all(hosts.slice(i, i + 10).map(async (h) => (await cfMalwareDns(h)) && h));
+    const bad = res.find(Boolean);
+    if (bad) return `${bad} is flagged for malware or phishing`;
+  }
+  return null;
+}
+
+// Full check for one name: block lists first, then read the page it points at.
+export async function checkSite(s) {
+  const listed = await findThreat(siteUrls(s));
+  if (listed) return { verdict: "danger", why: listed };
+  if (s.mode === "page" || !s.target) return { verdict: "safe" };
+  const p = await inspectPage(s.target);
+  return { verdict: p.verdict, why: p.reasons.length ? `${s.target} is a ${p.reasons.join("; ")}` : "", about: p.about, page: p };
+}
+/*
+  Page check: opens the page a name points at and works out what it is about.
+  - "danger": a login/password page that dresses up as a bank, wallet, telecom or big brand it isn't
+    (classic phishing). Refused on save; switched off by the hourly scan.
+  - "review": asks for card numbers, PINs, OTP codes or wallet recovery phrases, or uses a brand name in its
+    title. Allowed, but the admin gets a report to look at.
+*/
+const BRANDS = ["paypal", "google", "gmail", "facebook", "whatsapp", "instagram", "microsoft", "outlook", "office365", "apple", "icloud",
+  "binance", "coinbase", "metamask", "trust wallet", "afrimoney", "qmoney", "wave", "gtbank", "ecobank", "trust bank", "access bank", "zenith",
+  "standard chartered", "western union", "moneygram", "nawec", "gamtel", "gamcel", "africell", "qcell", "netflix", "amazon", "tiktok",
+  "telegram", "central bank", "visa", "mastercard", "safe.gm"];
+const SECRETS = /\b(card number|cvv|cvc|security code|expiry date|\bpin\b|one[- ]time (pass)?code|otp|seed phrase|recovery phrase|secret phrase|private key|12[- ]word|24[- ]word)/i;
+const SCAMS = /\b(double your (money|bitcoin|crypto)|send (btc|bitcoin|usdt|eth) and (get|receive)|guaranteed (profit|returns)|claim your (prize|reward) now|your account (has been|will be) (suspended|locked|closed))/i;
+const textOf = (html) => html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ")
+  .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+
+export async function inspectPage(url) {
+  const out = { url, reachable: false, title: "", description: "", about: "", verdict: "safe", reasons: [] };
+  let html = "";
+  try {
+    const r = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(7000),
+      headers: { "user-agent": "Mozilla/5.0 (compatible; SafeGmLinkCheck/1.0; +https://safe.gm)", accept: "text/html" } });
+    out.status = r.status; out.finalUrl = r.url || url;
+    if (!(r.headers.get("content-type") || "").includes("html")) { out.reachable = r.ok; out.about = r.headers.get("content-type") || "not a web page"; return out; }
+    const reader = r.body.getReader(); let size = 0; const chunks = [];
+    while (size < 400000) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); size += value.length; }
+    reader.cancel().catch(() => {});
+    html = new TextDecoder().decode(Buffer.concat(chunks.map((c) => Buffer.from(c))));
+    out.reachable = r.ok;
+  } catch { out.about = "Couldn't open the page."; return out; }
+
+  const pick = (re) => (html.match(re)?.[1] || "").replace(/\s+/g, " ").trim().slice(0, 200);
+  out.title = textOf(pick(/<title[^>]*>([\s\S]*?)<\/title>/i));
+  out.description = pick(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)/i) || pick(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']*)/i);
+  const heads = textOf((html.match(/<h[12][^>]*>[\s\S]*?<\/h[12]>/gi) || []).slice(0, 4).join(" ")).toLowerCase();
+  const text = textOf(html).toLowerCase();
+  const forms = (html.match(/<form[\s\S]*?<\/form>/gi) || []).join(" ").toLowerCase();
+  const hasPassword = /type=["']?password/i.test(html);
+  const host = (hostOf(out.finalUrl) || "").replace(/^www\./, "");
+  const brandInTitle = BRANDS.find((b) => (out.title.toLowerCase() + " " + heads).includes(b) && !host.replace(/[.-]/g, "").includes(b.replace(/[ .]/g, "")));
+  const brandInForm = BRANDS.find((b) => forms.includes(b) && !host.replace(/[.-]/g, "").includes(b.replace(/[ .]/g, "")));
+  const brand = brandInTitle || brandInForm;
+  const asksSecrets = SECRETS.test(forms) || (hasPassword && SECRETS.test(text.slice(0, 5000)));
+  const scam = SCAMS.test(text.slice(0, 20000));
+
+  // what kind of page is it?
+  const kinds = [];
+  if (hasPassword) kinds.push("login page");
+  if (/add to cart|checkout|price|buy now|\$\s?\d|gmd|dalasi/.test(text)) kinds.push("shop");
+  if (/school|students|admission|pupils|term/.test(text)) kinds.push("school");
+  if (/church|mosque|islamic|quran|bible/.test(text)) kinds.push("religious");
+  if (/blog|posted on|read more|article/.test(text)) kinds.push("blog / news");
+  if (/portfolio|my work|about me|hire me/.test(text)) kinds.push("portfolio");
+  if (/casino|betting|bet now|jackpot|slots/.test(text)) kinds.push("gambling");
+  if (/bitcoin|crypto|usdt|forex|investment plan/.test(text)) kinds.push("crypto / investment");
+  out.about = [out.title || out.description || "No title", kinds.length ? `(${kinds.join(", ")})` : ""].join(" ").trim();
+
+  if (hasPassword && brand) { out.verdict = "danger"; out.reasons.push(`login page that looks like ${brand} but isn't on ${brand}'s website`); }
+  if (scam) { out.verdict = "danger"; out.reasons.push("scam wording (guaranteed profit, double your money or fake account warning)"); }
+  if (out.verdict !== "danger") {
+    if (asksSecrets) { out.verdict = "review"; out.reasons.push("asks for card numbers, PINs, codes or a wallet recovery phrase"); }
+    if (brand) { out.verdict = "review"; out.reasons.push(`uses the name ${brand}`); }
+    if (kinds.includes("gambling")) { out.verdict = "review"; out.reasons.push("gambling content"); }
+  }
+  return out;
+}
+
+export const siteUrls = (s) => [s.mode !== "page" ? s.target : null, ...linksIn(s.content)];
+
+// Switches off every live name whose target or page links are flagged, and tells the owner.
+export async function scanLinks() {
+  const c = cfg();
+  const live = await q(`select s.name, s.mode, s.target, s.content, u.email from sites s join users u on u.id=s.user_id
+    where s.status='active' and s.expires_at > now() and (s.mode <> 'page' or s.content ilike '%http%')`);
+  let switchedOff = 0;
+  for (const s of live) {
+    const r = await checkSite(s);
+    if (r.verdict === "review") {
+      const seen = await q("select 1 from reports where site=$1 and ip='auto-scan' and created_at > now() - interval '7 days'", [s.name]);
+      if (!seen.length) await q("insert into reports(site, reason, ip) values($1,$2,'auto-scan')", [s.name, `Please check: ${r.why}. Page: ${r.about}`]);
+      continue;
+    }
+    if (r.verdict !== "danger") continue;
+    const why = r.why;
+    await q("update sites set status='suspended', updated_at=now() where name=$1", [s.name]);
+    await q("insert into reports(site, reason, ip) values($1,$2,'auto-scan')", [s.name, `Switched off automatically: ${why}.`]);
+    try { await syncSite(s.name); } catch (e) { console.error("scan sync", s.name, e.message); }
+    await sendEmail(s.email, `${s.name}.${c.base} was switched off`, `${s.name}.${c.base} was switched off`,
+      [`Our safety check found that ${why}, so we switched ${s.name}.${c.base} off to protect visitors.`,
+        "Point it at a safe address, then reply to this email and we'll check it and switch it back on."],
+      { label: "Open my dashboard", url: `https://${c.base}/app` }).catch(() => {});
+    for (const a of c.admins) await sendEmail(a, `Auto-suspended ${s.name}.${c.base}`, "A name was switched off",
+      [`${s.name}.${c.base} (owner ${s.email}) was switched off: ${why}.`, "Restore it in Admin if this was a mistake."]).catch(() => {});
+    switchedOff++;
+  }
+  return switchedOff;
+}
+
 // ---------- hourly cleanup ----------
 export async function cleanup() {
   const log = { released: 0, unpublished: 0, deleted: 0 };
@@ -387,6 +547,7 @@ export async function cleanup() {
       if (ok) { await q("update sites set reminded_at=now() where name=$1", [s.name]); log.reminded++; }
     }
   }
+  try { log.switchedOff = await scanLinks(); } catch (e) { console.error("link scan", e.message); }
   await q("delete from password_resets where expires_at < now()");
   await q("delete from email_tokens where expires_at < now()");
   await q("delete from login_codes where expires_at < now()");
