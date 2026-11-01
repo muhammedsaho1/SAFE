@@ -1,5 +1,6 @@
 # safe.gm
 
+
 Short web addresses like `alice.safe.gm`. People reserve a name, pay once a year, and point it at a simple page, a redirect, or their own site.
 
 | Part | Where it runs | Folder |
