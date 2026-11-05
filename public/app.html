@@ -343,7 +343,13 @@ input[aria-invalid="true"]{box-shadow:0 0 0 2px var(--flag)}
 .chipf[aria-pressed="true"]{background:var(--river);color:#fff}.chipf[aria-pressed="true"] b{color:#fff}
 .reports{margin:12px 22px;padding:14px 16px;border-radius:16px;background:var(--flag-soft)}
 .reports h3{font-size:15px;color:var(--flag)}
-.rep{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:10px;font-size:14px}
+.rep{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;font-size:14px;border-top:1px solid color-mix(in srgb,var(--flag) 18%,transparent);flex-wrap:wrap}
+.rep.warn .rep-t b{color:var(--flag)}
+.rep-t{flex:1 1 320px;line-height:1.5;word-break:break-word}.rep-t small{display:block;color:var(--ink-2);font-size:12.5px}
+.rep-a{display:flex;gap:6px;flex-wrap:wrap}
+.rep-note{margin:4px 0 2px;font-size:13px;color:var(--ink-2)}
+.tag{font-style:normal;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 8px;margin-left:6px;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink-2);white-space:nowrap}
+.tag.live{background:#E2F6EA;color:#0F7A43}.tag.off{background:var(--flag-soft);color:var(--flag)}
 .at-head,.at-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 170px 110px 360px;gap:12px;align-items:center;padding:0 22px}
 .at-head{font-size:12.5px;font-weight:700;color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em;padding-top:14px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .at-row{padding-top:14px;padding-bottom:14px;border-bottom:1px solid var(--line);font-size:14.5px}
@@ -894,7 +900,9 @@ function renderAdmin(){
     <div class="adm-h"><div><h2>Admin</h2><p class="help">Every name on ${esc(BASE)}. Approve a name once its payment arrives.</p></div>
       <input id="a-q" type="search" placeholder="Search name or email" value="${esc(ADM.q)}" aria-label="Search all names" autocapitalize="none" autocomplete="off"></div>
     <div class="chips">${chip("all","All",all.length)}${chip("waiting","Waiting for approval",count("waiting"))}${chip("live","Live",count("live"))}${chip("expired","Expired",count("expired"))}${chip("suspended","Suspended",count("suspended"))}</div>
-    ${ADM.reports.length?`<div class="reports"><h3>Reports (${ADM.reports.length})</h3>${ADM.reports.map(r=>`<div class="rep"><span><b>${esc(r.site)}.${esc(BASE)}</b> ${esc(r.reason)}</span><button class="btn ghost small" data-act="a-dismiss" data-id="${esc(r.id)}">Dismiss</button></div>`).join("")}</div>`:""}
+    ${ADM.reports.length?`<div class="reports"><h3>Warnings &amp; reports (${ADM.reports.length})</h3><p class="rep-note">Nothing is switched off automatically. Flagged names stay live until you suspend them.</p>${ADM.reports.map(r=>{const warn=/^WARNING:/.test(r.reason),gone=!r.status;return `<div class="rep${warn?" warn":""}">
+      <span class="rep-t"><b>${esc(r.site)}.${esc(BASE)}</b>${r.auto?`<i class="tag">${warn?"Auto-check: harmful":"Auto-check"}</i>`:`<i class="tag">Visitor report</i>`}${r.status?`<i class="tag ${r.status==="active"?"live":"off"}">${r.status==="active"?"Live":"Suspended"}</i>`:`<i class="tag off">Deleted</i>`}<br>${esc(r.reason.replace(/^WARNING:\s*/,""))}<small>${fmt(r.created_at)}</small></span>
+      <span class="rep-a">${gone?"":`<button class="btn ghost small" data-act="a-inspect" data-name="${esc(r.site)}">Inspect</button>${r.status==="active"?`<button class="btn small red" data-act="a-status" data-name="${esc(r.site)}" data-to="suspended">Suspend</button>`:`<button class="btn ghost small" data-act="a-status" data-name="${esc(r.site)}" data-to="active">Restore</button>`}`}<button class="btn ghost small" data-act="a-dismiss" data-id="${esc(r.id)}">${warn?"Looks fine":"Dismiss"}</button></span></div>`}).join("")}</div>`:""}
     <div class="at-head" aria-hidden="true"><span>Name</span><span>Owner</span><span>Status</span><span>Expires</span><span></span></div>
     ${rows.map(s=>{const st=admState(s);return `<div class="at-row">
       <span class="at-name"><b>${esc(s.name)}</b><i>.${esc(BASE)}</i>${s.protected?' <span class="pill bad" title="Looks like a bank, telecom, government or big brand. Check who owns it before approving.">Protected · check owner</span>':""}<small>${s.mode==="page"?"Simple page":(s.mode==="proxy"?"Shows ":"Sends to ")+esc(hostOf(s.target))}</small></span>
@@ -1158,7 +1166,7 @@ const demoRoute=(p,m,b)=>{
     if(m==="PUT"){Object.assign(s,{mode:b.mode,target:b.mode==="page"?s.target:demoExpand(b.target),title:b.title,content:b.content});return{ok:true}}
     if(m==="DELETE"){demoDb.sites=demoDb.sites.filter(x=>x.name!==sub[1]);return{ok:true}}
   }
-  if(p==="/admin/overview")return{sites:demoDb.sites.map(s=>({...s,email:"amina@example.com"})),reports:[{id:1,site:"studio",reason:"Looks like a fake bank page",created_at:Date.now()}]};
+  if(p==="/admin/overview")return{sites:demoDb.sites.map(s=>({...s,email:"amina@example.com"})),reports:[{id:2,site:"alice",reason:"WARNING: https://evil-phish.example is flagged for phishing. Page: Login (login page) Still live, your call.",created_at:Date.now(),auto:true,status:"active"},{id:1,site:"studio",reason:"Looks like a fake bank page",created_at:Date.now(),auto:false,status:"active"}]};
   if(sub[0]==="admin"&&sub[3]==="paid"){const s=demoDb.sites.find(x=>x.name===sub[2]);s.expires_at=Math.max(Date.now(),s.expires_at||0)+365*DAY;return{ok:true}}
   return{ok:true};
 };

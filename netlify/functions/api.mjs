@@ -386,10 +386,10 @@ async function sites(m, p, b, user, c) {
   if (p.length === 2 && m === "PUT") {
     const s = await ownSite(name, user);
     const f = siteFields(b, c, s);
-    const chk = await C.checkSite(f);
-    if (chk.verdict === "danger") fail(`We can't use that: ${chk.why}. Pick a safe address.`);
-    if (chk.verdict === "review") await q("insert into reports(site, reason, ip) values($1,$2,'auto-scan')", [name, `Please check: ${chk.why}. Page: ${chk.about}`]);
     await q("update sites set mode=$1, target=$2, title=$3, content=$4, updated_at=now() where name=$5", [f.mode, f.target, f.title, f.content, name]);
+    // warn-only: the save always goes through; a flagged target is reported to the admins
+    const chk = await C.checkSite(f);
+    if (chk.verdict !== "safe") await C.warnAdmins({ name, email: user.email }, chk.verdict, chk.why, chk.about);
     return json({ ok: true });
   }
 
@@ -560,7 +560,8 @@ async function admin(m, p, b, user, c) {
   if (m === "GET" && p[1] === "overview") {
     const sites = await q(`select s.name, s.mode, s.target, s.status, s.expires_at, u.email
       from sites s join users u on u.id=s.user_id order by s.created_at desc limit 1000`);
-    const reports = await q("select id, site, reason, created_at from reports order by created_at desc limit 200");
+    const reports = await q(`select r.id, r.site, r.reason, r.created_at, r.ip='auto-scan' as auto, s.status
+      from reports r left join sites s on s.name=r.site order by r.created_at desc limit 200`);
     return json({ sites: sites.map((s) => ({ ...s, expires_at: ms(s.expires_at), protected: C.isProtected(s.name) })), reports: reports.map((r) => ({ ...r, created_at: ms(r.created_at) })) });
   }
   if (p[1] === "sites" && p[2]) {

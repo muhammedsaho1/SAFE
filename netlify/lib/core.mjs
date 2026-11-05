@@ -357,8 +357,8 @@ export async function syncSite(name, { off = false } = {}) {
 
 // ---------- harmful-link protection ----------
 /*
-  Keeps safe.gm off Google's blocklists: a name that points at (or links to) malware or phishing
-  is refused when saved, and switched off by the hourly scan if the target turns bad later.
+  Keeps an eye on safe.gm for Google's blocklists: a name that points at (or links to) malware or phishing
+  is reported to the admins (on save and by the hourly scan). Nothing is switched off automatically.
   Checks used:
    1. Cloudflare's malware-blocking DNS (1.1.1.2). Free, no key. It answers 0.0.0.0 for known malware/phishing hosts.
    2. Google Safe Browsing, the same list Chrome uses, when SAFE_BROWSING_KEY is set in Netlify.
@@ -420,7 +420,7 @@ export async function checkSite(s) {
 /*
   Page check: opens the page a name points at and works out what it is about.
   - "danger": a login/password page that dresses up as a bank, wallet, telecom or big brand it isn't
-    (classic phishing). Refused on save; switched off by the hourly scan.
+    (classic phishing). Reported to the admins with an email; stays live until an admin acts.
   - "review": asks for card numbers, PINs, OTP codes or wallet recovery phrases, or uses a brand name in its
     title. Allowed, but the admin gets a report to look at.
 */
@@ -486,33 +486,37 @@ export async function inspectPage(url) {
 
 export const siteUrls = (s) => [s.mode !== "page" ? s.target : null, ...linksIn(s.content)];
 
-// Switches off every live name whose target or page links are flagged, and tells the owner.
-export async function scanLinks() {
+/*
+  Warn-only: nothing is ever switched off automatically. A flagged name stays live,
+  and the admins (ADMIN_EMAILS) get a report in Admin plus an email, at most once a week per name.
+  Only an admin decides to suspend or delete it.
+*/
+export async function warnAdmins(s, verdict, why, about) {
   const c = cfg();
+  const seen = await q("select 1 from reports where site=$1 and ip='auto-scan' and created_at > now() - interval '7 days'", [s.name]);
+  if (seen.length) return false;
+  const reason = verdict === "danger" ? `WARNING: ${why}.${about ? ` Page: ${about}` : ""} Still live, your call.` : `Please check: ${why}.${about ? ` Page: ${about}` : ""}`;
+  await q("insert into reports(site, reason, ip) values($1,$2,'auto-scan')", [s.name, reason]);
+  if (verdict === "danger") {
+    for (const a of c.admins) await sendEmail(a, `Warning: ${s.name}.${c.base} may be harmful`, "A name needs your attention",
+      [`${s.name}.${c.base}${s.email ? ` (owner ${s.email})` : ""}: ${why}.`, about ? `What the page is about: ${about}` : "",
+        "It is still live. Nothing was switched off. Open Admin to look at it and suspend it yourself if needed."].filter(Boolean),
+      { label: "Open Admin", url: `https://${c.base}/app` }).catch(() => {});
+  }
+  return true;
+}
+
+// Hourly scan: reports flagged names to the admins. Never suspends anything.
+export async function scanLinks() {
   const live = await q(`select s.name, s.mode, s.target, s.content, u.email from sites s join users u on u.id=s.user_id
     where s.status='active' and s.expires_at > now() and (s.mode <> 'page' or s.content ilike '%http%')`);
-  let switchedOff = 0;
+  let warned = 0;
   for (const s of live) {
     const r = await checkSite(s);
-    if (r.verdict === "review") {
-      const seen = await q("select 1 from reports where site=$1 and ip='auto-scan' and created_at > now() - interval '7 days'", [s.name]);
-      if (!seen.length) await q("insert into reports(site, reason, ip) values($1,$2,'auto-scan')", [s.name, `Please check: ${r.why}. Page: ${r.about}`]);
-      continue;
-    }
-    if (r.verdict !== "danger") continue;
-    const why = r.why;
-    await q("update sites set status='suspended', updated_at=now() where name=$1", [s.name]);
-    await q("insert into reports(site, reason, ip) values($1,$2,'auto-scan')", [s.name, `Switched off automatically: ${why}.`]);
-    try { await syncSite(s.name); } catch (e) { console.error("scan sync", s.name, e.message); }
-    await sendEmail(s.email, `${s.name}.${c.base} was switched off`, `${s.name}.${c.base} was switched off`,
-      [`Our safety check found that ${why}, so we switched ${s.name}.${c.base} off to protect visitors.`,
-        "Point it at a safe address, then reply to this email and we'll check it and switch it back on."],
-      { label: "Open my dashboard", url: `https://${c.base}/app` }).catch(() => {});
-    for (const a of c.admins) await sendEmail(a, `Auto-suspended ${s.name}.${c.base}`, "A name was switched off",
-      [`${s.name}.${c.base} (owner ${s.email}) was switched off: ${why}.`, "Restore it in Admin if this was a mistake."]).catch(() => {});
-    switchedOff++;
+    if (r.verdict === "safe") continue;
+    if ((await warnAdmins(s, r.verdict, r.why, r.about)) && r.verdict === "danger") warned++;
   }
-  return switchedOff;
+  return warned;
 }
 
 // ---------- hourly cleanup ----------
@@ -547,7 +551,7 @@ export async function cleanup() {
       if (ok) { await q("update sites set reminded_at=now() where name=$1", [s.name]); log.reminded++; }
     }
   }
-  try { log.switchedOff = await scanLinks(); } catch (e) { console.error("link scan", e.message); }
+  try { log.warned = await scanLinks(); } catch (e) { console.error("link scan", e.message); }
   await q("delete from password_resets where expires_at < now()");
   await q("delete from email_tokens where expires_at < now()");
   await q("delete from login_codes where expires_at < now()");

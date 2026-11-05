@@ -508,32 +508,43 @@ test("renewal reminder is sent once per term", async () => {
   assert.equal((await core.cleanup()).reminded, 1);
 });
 
-test("harmful links are refused on save and switched off by the hourly scan", async () => {
+test("harmful links never switch a name off: the admins get a warning instead", async () => {
   await call("POST", "/sites", { name: "dave-shop" }, carol);
   await call("POST", "/admin/sites/dave-shop/paid", { years: 1 }, boss);
-  const bad = await call("PUT", "/sites/dave-shop", { mode: "redirect", target: "https://evil-phish.example/login" }, carol);
-  assert.equal(bad.status, 400); assert.match(bad.d.error, /flagged/);
-  const badLink = await call("PUT", "/sites/dave-shop", { mode: "page", content: "Visit https://evil.example/x now" }, carol);
-  assert.equal(badLink.status, 400);
-  assert.equal((await call("PUT", "/sites/dave-shop", { mode: "redirect", target: "https://good.example" }, carol)).status, 200);
-  // later the target turns bad (here: changed straight in the database)
-  await db.query("update sites set target='https://evil-later.example' where name='dave-shop'");
   sent.length = 0;
-  assert.equal((await core.cleanup()).switchedOff, 1);
-  const [row] = (await db.query("select status from sites where name='dave-shop'")).rows;
-  assert.equal(row.status, "suspended");
-  assert.ok(sent.some((m) => m.to.includes("boss@safe.gm") && /Auto-suspended dave-shop/.test(m.subject)));
-  assert.ok(sent.some((m) => /dave-shop\.safe\.gm was switched off/.test(m.subject)));
-  const ov = await call("GET", "/admin/overview", undefined, boss);
-  assert.ok(ov.d.reports.some((r) => r.site === "dave-shop" && /automatically/.test(r.reason)));
-  assert.equal((await core.cleanup()).switchedOff, 0); // already off, not counted again
+  // saving a flagged target goes through, and only the admins are warned
+  const bad = await call("PUT", "/sites/dave-shop", { mode: "redirect", target: "https://evil-phish.example/login" }, carol);
+  assert.equal(bad.status, 200);
+  assert.equal((await db.query("select status from sites where name='dave-shop'")).rows[0].status, "active");
+  assert.ok(sent.some((m) => m.to.includes("boss@safe.gm") && /Warning: dave-shop/.test(m.subject)));
+  assert.ok(!sent.some((m) => m.to.includes("carol@x.com"))); // the owner isn't told
+  let ov = await call("GET", "/admin/overview", undefined, boss);
+  const rep = ov.d.reports.find((r) => r.site === "dave-shop");
+  assert.ok(rep.auto); assert.equal(rep.status, "active"); assert.match(rep.reason, /^WARNING: .*flagged.*Still live/);
+  // the hourly scan doesn't suspend either, and doesn't repeat the same warning within a week
+  sent.length = 0;
+  assert.equal((await core.cleanup()).warned, 0);
+  assert.equal(sent.filter((m) => /Warning:/.test(m.subject)).length, 0);
+  await db.query("delete from reports where site='dave-shop'");
+  await db.query("update sites set target='https://evil-later.example' where name='dave-shop'");
+  assert.equal((await core.cleanup()).warned, 1);
+  assert.equal((await db.query("select status from sites where name='dave-shop'")).rows[0].status, "active");
+  assert.ok(sent.some((m) => m.to.includes("boss@safe.gm") && /Warning: dave-shop/.test(m.subject)));
+  // only the admin takes it down
+  assert.equal((await call("POST", "/admin/sites/dave-shop/status", { status: "suspended" }, boss)).status, 200);
+  assert.equal((await db.query("select status from sites where name='dave-shop'")).rows[0].status, "suspended");
+  ov = await call("GET", "/admin/overview", undefined, boss);
+  assert.equal(ov.d.reports.find((r) => r.site === "dave-shop").status, "suspended");
 });
 
 test("page check: knows what a site is about, blocks brand phishing, flags card forms", async () => {
   await call("POST", "/sites", { name: "erin-site" }, carol);
   await call("POST", "/admin/sites/erin-site/paid", { years: 1 }, boss);
   const phish = await call("PUT", "/sites/erin-site", { mode: "proxy", target: "https://fake-bank-login.example" }, carol);
-  assert.equal(phish.status, 400); assert.match(phish.d.error, /looks like ecobank/);
+  assert.equal(phish.status, 200); // saved, but reported
+  let ov0 = await call("GET", "/admin/overview", undefined, boss);
+  assert.ok(ov0.d.reports.some((r) => r.site === "erin-site" && /looks like ecobank/.test(r.reason)));
+  await db.query("delete from reports where site='erin-site'");
   assert.equal((await call("PUT", "/sites/erin-site", { mode: "proxy", target: "https://card-shop.example" }, carol)).status, 200);
   const ov = await call("GET", "/admin/overview", undefined, boss);
   assert.ok(ov.d.reports.some((r) => r.site === "erin-site" && /card numbers/.test(r.reason)));

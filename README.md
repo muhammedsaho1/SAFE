@@ -139,13 +139,14 @@ Runs the API against an in-memory Postgres with a fake Cloudflare, and the Worke
 
 Preview the dashboard without a server: open `/app#demo` (sample names, Manage pages and DNS records, nothing is saved).
 
-## Safety: harmful links are switched off automatically
+## Safety: harmful links are reported to you, never switched off automatically
 
-To keep safe.gm off Google's blocklists, every name is checked:
+To keep safe.gm off Google's blocklists, every name is checked, but **only an admin takes a name down**:
 
-- **When a customer saves** a redirect, proxy or page links, Safe checks them. Known malware or phishing, or a login page dressed up as a bank, wallet, telecom or big brand, is **refused**.
-- **Every hour** the cleanup re-checks all live names. A name that turned bad is **switched off (suspended)**. The owner gets an email, you get an email, and it shows under Reports in Admin.
-- **"Needs a look"**: pages that ask for card numbers, PINs, OTP codes or wallet recovery phrases, use a brand name, or show gambling stay live, but you get a report.
+- **When a customer saves** a redirect, proxy or page links, Safe checks them. The save always goes through. If it looks harmful (known malware or phishing, or a login page dressed up as a bank, wallet, telecom or big brand), every `ADMIN_EMAILS` address gets a **Warning** email and it shows under **Warnings & reports** in Admin. The customer isn't told.
+- **Every hour** the cleanup re-checks all live names and warns you the same way, at most once a week per name. It never suspends anything.
+- **"Needs a look"**: pages that ask for card numbers, PINs, OTP codes or wallet recovery phrases, use a brand name, or show gambling get a quieter report in Admin (no email).
+- In **Warnings & reports** each entry shows whether the name is still Live, with **Inspect**, **Suspend** (or **Restore**) and **Looks fine** buttons.
 - **Inspect** (Admin → any name) opens the page and tells you what it's about: its title, what kind of site it is (shop, school, login page, blog…) and whether it looks safe.
 
 Checks used: Cloudflare's free malware-blocking DNS (1.1.1.2), Safe's own page reader, and, optionally, Google Safe Browsing (the list Chrome uses). For Google, add `SAFE_BROWSING_KEY` in Netlify (free key from Google Cloud → APIs → Safe Browsing API).
