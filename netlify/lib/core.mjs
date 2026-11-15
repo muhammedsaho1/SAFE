@@ -342,6 +342,8 @@ export async function syncSite(name, { off = false } = {}) {
       await q("update records set cf_id=null where id=$1", [r.id]);
     }
   }
+  // www.<name> works too (the edge sends it to <name>), unless the customer runs their own www or name servers
+  try { await syncWwwOne(name, live && !custom && !recs.some((r) => r.host === "www")); } catch (e) { console.error("www", name, e.message); }
   for (const r of recs) {
     if (wanted(r) && !r.cf_id) {
       const res = await cf("/dns_records", "POST", cfBody(r, fqdnOf(r.host, name, c.base)));
@@ -353,6 +355,60 @@ export async function syncSite(name, { off = false } = {}) {
       { type: "A", name: `${name}.${c.base}`, content: "192.0.2.1", proxied: true, ttl: 1, comment: "safe.gm placeholder" });
     await q("update sites set cf_placeholder=$1 where name=$2", [res.id, name]);
   }
+}
+
+// ---------- www.<name> ----------
+/*
+  The *.safe.gm wildcard only covers one level, so www.alice.safe.gm needs its own record.
+  We add a proxied placeholder A record (tagged WWW_TAG) for every live name; the edge Worker
+  then sends www.alice.safe.gm to alice.safe.gm. Records we didn't tag are never touched.
+*/
+const WWW_TAG = "safe.gm www";
+const wwwRecord = (fqdn) => ({ type: "A", name: fqdn, content: "192.0.2.1", proxied: true, ttl: 1, comment: WWW_TAG });
+
+export async function syncWwwOne(name, want) {
+  const c = cfg();
+  if (!c.dns) return;
+  const fqdn = `www.${name}.${c.base}`;
+  const found = await cf(`/dns_records?name=${encodeURIComponent(fqdn)}`);
+  const list = Array.isArray(found) ? found : [];
+  if (want && !list.length) await cf("/dns_records", "POST", wwwRecord(fqdn));
+  if (!want) for (const r of list.filter((x) => x.comment === WWW_TAG)) await cf(`/dns_records/${r.id}`, "DELETE");
+}
+
+// Hourly: make Cloudflare match the database for every name (adds missing www records, removes stale ones).
+// Works in small batches so one run stays well inside Cloudflare's per-request limits.
+export async function syncAllWww(max = 35) {
+  const c = cfg();
+  if (!c.dns) return { skipped: true };
+  const want = new Set((await q(`select s.name from sites s where s.status='active' and s.expires_at > now()
+    and not exists (select 1 from records r where r.site=s.name and (r.host='www' or (r.host='@' and r.type='NS')))`)).map((r) => r.name));
+  const tagged = new Map(), taken = new Set(), suffix = `.${c.base}`;
+  for (let page = 1; page <= 10; page++) {
+    const res = await cf(`/dns_records?per_page=1000&page=${page}`);
+    const rows = Array.isArray(res) ? res : [];
+    for (const r of rows) {
+      const n = r.name.toLowerCase();
+      if (!n.startsWith("www.") || !n.endsWith(suffix)) continue;
+      const name = n.slice(4, -suffix.length);
+      if (name.includes(".")) continue;
+      taken.add(name);
+      if (r.comment === WWW_TAG) tagged.set(name, r.id);
+    }
+    if (rows.length < 1000) break;
+  }
+  let added = 0, removed = 0, budget = max;
+  for (const [name, id] of tagged) {
+    if (budget <= 0) break;
+    if (!want.has(name)) { try { await cf(`/dns_records/${id}`, "DELETE"); removed++; } catch (e) { console.error("www remove", name, e.message); } budget--; }
+  }
+  for (const name of want) {
+    if (budget <= 0) break;
+    if (taken.has(name)) continue;
+    try { await cf("/dns_records", "POST", wwwRecord(`www.${name}${suffix}`)); added++; } catch (e) { console.error("www add", name, e.message); }
+    budget--;
+  }
+  return { added, removed, pending: Math.max(0, [...want].filter((n) => !taken.has(n)).length - added) };
 }
 
 // ---------- harmful-link protection ----------
