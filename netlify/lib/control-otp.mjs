@@ -54,7 +54,7 @@ export async function controlRoute(req, path) {
     await q(`INSERT INTO control_approvals (ticket, code_hash, kid, act, schools, args_hash, label, expires_at) VALUES ($1,$2,$3,$4,$5,$6,$7, now() + interval '10 minutes')`,
       [ticket, sha(ticket + ":" + code), r.kid, act, schools, act === "session" ? null : String(a.args_hash || ""), label]);
     try { await q(`DELETE FROM control_approvals WHERE expires_at < now() - interval '1 day'`); } catch (e) { }
-    const what = act === "session" ? "Open the control center (30 minutes)" : label || act;
+    const what = act === "session" ? "Open the control center (12 hours on this computer)" : label || act;
     const where = schools.length > 1 ? "Schools: " + schools.map((s) => SCHOOLS[s]).join(", ") : "School: " + SCHOOLS[schools[0]];
     const ok = await sendEmail(admins[0], act === "session" ? "Control center sign-in code" : "Approve: " + what.slice(0, 80),
       act === "session" ? "Sign-in code" : "Approve this action", [
@@ -81,6 +81,8 @@ export async function controlRoute(req, path) {
     if (t.kid !== kid || !t.schools.includes(school)) return json(h, 403, { ok: false, error: "This code is not for this" });
     if (t.act === "session") {
       if (!readOnly) return json(h, 403, { ok: false, error: "This action needs its own code" });
+      // a sign-in code must be typed within 10 minutes; once it works, viewing stays open 12 hours on that computer
+      try { await q(`UPDATE control_approvals SET expires_at = greatest(expires_at, created_at + interval '12 hours') WHERE ticket = $1`, [ticket]); } catch (e) { }
       return json(h, 200, { ok: true });
     }
     if (t.act !== act || t.args_hash !== argsHash) return json(h, 403, { ok: false, error: "This code is not for this action" });
