@@ -14,6 +14,8 @@ export async function onRequest({ request, env, waitUntil }) {
     });
   if (path === "/api/cron-www")
     return runCron(request, env, async () => (await import("../../netlify/lib/core.mjs")).syncAllWww());
+  if (path === "/api/control/ask" || path === "/api/control/redeem")
+    return (await import("../../netlify/lib/control-otp.mjs")).controlRoute(request, path);
   const { default: handler } = await import("../../netlify/functions/api.mjs");
   return handler(request, { ip: ipOf(request) });
 }
