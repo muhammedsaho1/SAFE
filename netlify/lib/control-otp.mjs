@@ -80,11 +80,11 @@ export async function controlRoute(req, path) {
     if (!admins.length) return json(h, 503, { success: false, error: "No admin email is set on safe.gm" });
     const ticket = randomBytes(24).toString("hex"), code = newCode();
     await q(`INSERT INTO control_approvals (ticket, code_hash, kid, act, schools, args_hash, label, expires_at) VALUES ($1,$2,$3,'owner-login',$4,$5,$6, now() + interval '10 minutes')`,
-      [ticket, sha(ticket + ":" + code), kid, [school], sha("owner-login|" + user), "Owner sign-in at " + SCHOOLS[school]]);
-    const ok = await sendEmail(admins[0], "Sign-in code: " + SCHOOLS[school], "Owner sign-in", [
+      [ticket, sha(ticket + ":" + code), kid, [school], sha("owner-login|" + user), "Security sign-in at " + SCHOOLS[school]]);
+    const ok = await sendEmail(admins[0], "Security sign-in code: " + SCHOOLS[school], "Security sign-in", [
       "School: " + SCHOOLS[school], "Account: " + user, "Device: " + (dev || "unknown"), "Place: " + (place || "unknown") + (ip ? " (" + ip + ")" : ""),
       "The code works once and expires in 10 minutes.",
-      "If this was not you, do not use the code: someone knows your owner password. Change it."
+      "If this was not you, do not use the code: someone knows your security password. Change it."
     ], null, { code });
     if (!ok) return json(h, 502, { success: false, error: "The email could not be sent. Try again." });
     return json(h, 200, { success: true, ticket, to: mask(admins[0]) });
