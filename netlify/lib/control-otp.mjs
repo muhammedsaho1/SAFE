@@ -66,6 +66,30 @@ export async function controlRoute(req, path) {
     return json(h, 200, { success: true, ticket, to: mask(admins[0]) });
   }
 
+  // a school's server asks for an owner sign-in code (after the owner's password was right).
+  // The code always goes to the owner's own email, never to whoever asked, so a stranger gains nothing.
+  if (path === "/api/control/login-ask") {
+    let b = {}; try { b = JSON.parse(text); } catch (e) { return json(h, 400, { success: false }); }
+    const school = String(b.school || "");
+    if (!SCHOOLS[school] || school === "all") return json(h, 400, { success: false, error: "Bad request" });
+    const user = String(b.user || "").slice(0, 60), dev = String(b.device || "").slice(0, 80), place = String(b.place || "").slice(0, 80), ip = String(b.ip || "").slice(0, 64);
+    const kid = "login:" + school;
+    const recent = await q(`SELECT count(*) FILTER (WHERE created_at > now() - interval '10 minutes')::int AS m, count(*)::int AS d FROM control_approvals WHERE kid = $1 AND created_at > now() - interval '1 day'`, [kid]);
+    if (recent[0].m >= 6 || recent[0].d >= 40) return json(h, 429, { success: false, error: "Too many codes. Wait 10 minutes." });
+    const admins = cfg().admins;
+    if (!admins.length) return json(h, 503, { success: false, error: "No admin email is set on safe.gm" });
+    const ticket = randomBytes(24).toString("hex"), code = newCode();
+    await q(`INSERT INTO control_approvals (ticket, code_hash, kid, act, schools, args_hash, label, expires_at) VALUES ($1,$2,$3,'owner-login',$4,$5,$6, now() + interval '10 minutes')`,
+      [ticket, sha(ticket + ":" + code), kid, [school], sha("owner-login|" + user), "Owner sign-in at " + SCHOOLS[school]]);
+    const ok = await sendEmail(admins[0], "Sign-in code: " + SCHOOLS[school], "Owner sign-in", [
+      "School: " + SCHOOLS[school], "Account: " + user, "Device: " + (dev || "unknown"), "Place: " + (place || "unknown") + (ip ? " (" + ip + ")" : ""),
+      "The code works once and expires in 10 minutes.",
+      "If this was not you, do not use the code: someone knows your owner password. Change it."
+    ], null, { code });
+    if (!ok) return json(h, 502, { success: false, error: "The email could not be sent. Try again." });
+    return json(h, 200, { success: true, ticket, to: mask(admins[0]) });
+  }
+
   // a school checks a code before it acts (server to server)
   if (path === "/api/control/redeem") {
     let b = {}; try { b = JSON.parse(text); } catch (e) { return json(h, 400, { ok: false }); }
